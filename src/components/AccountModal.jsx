@@ -1,6 +1,6 @@
 import { usePricing } from '../context/PricingContext';
 import React, { useState, useEffect } from 'react';
-import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2 } from 'lucide-react';
+import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2, Package, RefreshCw } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { CUSTOMER_API } from '../config/api';
 
@@ -12,14 +12,60 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [myOrders, setMyOrders] = useState(() => (Array.isArray(customer?.orders) ? customer.orders : []));
+  const [loadingOrders, setLoadingOrders] = useState(false);
+
+  const fetchMyOrders = async () => {
+    if (!token) return;
+    setLoadingOrders(true);
+    try {
+      const res = await fetch(CUSTOMER_API.myOrders, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const d = await res.json().catch(() => ({}));
+        if (Array.isArray(d.orders)) {
+          setMyOrders(d.orders);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load customer orders:', err);
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
 
   useEffect(() => {
     if (customer) {
       setCallForwarding(customer.call_forwarding_enabled !== false);
       setTowingAlerts(customer.towing_alerts_enabled !== false);
+      if (Array.isArray(customer.orders)) {
+        setMyOrders(customer.orders);
+      }
+    }
+    if (isOpen && isLoggedIn && token) {
+      fetchMyOrders();
     }
     if (!isOpen) setConfirmDelete(false);
-  }, [customer, isOpen]);
+  }, [customer, isOpen, isLoggedIn, token]);
+
+  const getOrderStepRank = (status) => {
+    const st = String(status || 'Confirmed').toLowerCase();
+    if (st.includes('deliver')) return 5;
+    if (st.includes('out')) return 4;
+    if (st.includes('dispatch')) return 3;
+    if (st.includes('print')) return 2;
+    return 1;
+  };
+
+  const getOrderStatusBadgeStyle = (status) => {
+    const st = String(status || 'Confirmed').toLowerCase();
+    if (st.includes('deliver')) return { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0', label: 'Delivered' };
+    if (st.includes('out')) return { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A', label: 'Out for Delivery' };
+    if (st.includes('dispatch')) return { bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE', label: 'Dispatched' };
+    if (st.includes('print')) return { bg: '#F5F3FF', color: '#6D28D9', border: '#DDD6FE', label: 'Printed & Encoded' };
+    return { bg: '#FFF0F6', color: '#BE185D', border: '#FBCFE8', label: status || 'Confirmed' };
+  };
 
   const handleTogglePreference = async (field, nextVal) => {
     const nextFwd = field === 'call_forwarding_enabled' ? nextVal : callForwarding;
@@ -212,6 +258,161 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Live Website Orders & Delivery Status Section */}
+            <div className="account-section">
+              <div className="section-title-row">
+                <span className="section-label">MY TAG ORDERS &amp; LIVE TRACKING</span>
+                <button
+                  type="button"
+                  onClick={fetchMyOrders}
+                  disabled={loadingOrders}
+                  style={{
+                    background: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: 8,
+                    padding: '3px 9px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: '#334155',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <RefreshCw size={12} /> {loadingOrders ? 'Syncing...' : 'Refresh Status'}
+                </button>
+              </div>
+
+              {myOrders.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {myOrders.map((ord) => {
+                    const rank = getOrderStepRank(ord.status);
+                    const badge = getOrderStatusBadgeStyle(ord.status);
+                    const steps = ['Confirmed', 'Printed', 'Dispatched', 'Out', 'Delivered'];
+                    return (
+                      <div key={ord.id || ord.orderId} className="vehicle-tag-card" style={{ padding: 14, gap: 10 }}>
+                        <div className="v-card-top" style={{ gap: 8, flexWrap: 'wrap' }}>
+                          <div className="v-plate-wrap" style={{ fontSize: '0.92rem' }}>
+                            <Package size={15} color="#FF2B85" />
+                            <span>#{ord.orderId}</span>
+                            {ord.vehicleNo && (
+                              <span style={{ fontSize: '0.74rem', background: '#E2E8F0', padding: '1px 6px', borderRadius: 6, color: '#1E293B' }}>
+                                {ord.vehicleNo}
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 800,
+                              padding: '3px 9px',
+                              borderRadius: 999,
+                              background: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+
+                        {/* 5-step horizontal delivery progress synced from Dashboard */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, alignItems: 'center' }}>
+                          {steps.map((lbl, idx) => {
+                            const done = rank >= idx + 1;
+                            return (
+                              <div key={lbl} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                <div
+                                  style={{
+                                    height: 5,
+                                    borderRadius: 999,
+                                    background: done ? '#FF2B85' : '#E2E8F0',
+                                    transition: 'background 0.2s',
+                                  }}
+                                />
+                                <span style={{ fontSize: '0.62rem', fontWeight: done ? 700 : 500, color: done ? '#0F172A' : '#94A3B8', textAlign: 'center' }}>
+                                  {lbl}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="v-details-grid" style={{ padding: '8px 12px' }}>
+                          <div className="detail-item">
+                            <span className="detail-lbl">Tracking ID</span>
+                            <span className="detail-val highlight" style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                              {ord.trackingNumber || 'TRK-PENDING'}
+                            </span>
+                          </div>
+                          <div className="detail-item">
+                            <span className="detail-lbl">Qty / Total Paid</span>
+                            <span className="detail-val">
+                              {ord.quantity || 1} Tag(s) • ₹{ord.totalPrice || 450}
+                            </span>
+                          </div>
+                          {(ord.primarySerial || (ord.serialNumbers && ord.serialNumbers.length > 0)) && (
+                            <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
+                              <span className="detail-lbl">Assigned Tag Serial(s)</span>
+                              <span className="detail-val" style={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                                {(ord.serialNumbers?.length ? ord.serialNumbers : [ord.primarySerial]).join(', ')}
+                              </span>
+                            </div>
+                          )}
+                          {ord.address && (
+                            <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
+                              <span className="detail-lbl">Delivery Address</span>
+                              <span className="detail-val" style={{ fontSize: '0.76rem', fontWeight: 600, color: '#475569' }}>
+                                {ord.address}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                            Ordered {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString('en-IN') : ''}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              if (onNavigate) onNavigate('track-order', ord.orderId);
+                            }}
+                            style={{
+                              background: '#0F172A',
+                              color: '#FFFFFF',
+                              border: 'none',
+                              borderRadius: 8,
+                              padding: '5px 10px',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                            }}
+                          >
+                            <Truck size={12} /> Full Tracking Timeline
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="vehicle-tag-card" style={{ padding: '14px 16px', gap: 6 }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0F172A' }}>
+                    {loadingOrders ? 'Loading your orders...' : 'No Website Tag Orders Yet'}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
+                    Orders placed while signed in appear here with live dispatch &amp; courier status updates.
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom Actions */}

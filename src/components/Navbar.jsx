@@ -72,24 +72,26 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             <Wrench className="nav-icon" size={16} />
             Auto Services
           </a>
-          <a
-            href="/track-order"
-            className={`nav-link ${currentView === 'track-order' ? 'active-nav' : ''}`}
-            onClick={(e) => handleLinkClick(e, 'track-order')}
-          >
-            <Truck className="nav-icon" size={16} />
-            Track Order
-          </a>
-          {/* Activate Tag only visible after customer signs in */}
+          {/* Track Order & Activate Tag only visible after customer signs in */}
           {isLoggedIn && (
-            <a
-              href="/activate-tag"
-              className={`nav-link ${currentView === 'activate-tag' ? 'active-nav' : ''}`}
-              onClick={(e) => handleLinkClick(e, 'activate-tag')}
-            >
-              <Sparkles className="nav-icon" size={16} />
-              Activate Tag
-            </a>
+            <>
+              <a
+                href="/track-order"
+                className={`nav-link ${currentView === 'track-order' ? 'active-nav' : ''}`}
+                onClick={(e) => handleLinkClick(e, 'track-order')}
+              >
+                <Truck className="nav-icon" size={16} />
+                Track Order
+              </a>
+              <a
+                href="/activate-tag"
+                className={`nav-link ${currentView === 'activate-tag' ? 'active-nav' : ''}`}
+                onClick={(e) => handleLinkClick(e, 'activate-tag')}
+              >
+                <Sparkles className="nav-icon" size={16} />
+                Activate Tag
+              </a>
+            </>
           )}
         </nav>
 
@@ -174,9 +176,11 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           <a href="/" onClick={(e) => handleLinkClick(e, 'home')}>Home</a>
           <a href="#app-showcase" onClick={(e) => handleLinkClick(e, 'home', 'app-showcase')}>How CarFrnd Tag Works</a>
           <a href="#live-services" onClick={(e) => handleLinkClick(e, 'home', 'live-services')}>Auto Services</a>
-          <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>
           {isLoggedIn && (
-            <a href="/activate-tag" onClick={(e) => handleLinkClick(e, 'activate-tag')}>Activate Tag</a>
+            <>
+              <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>
+              <a href="/activate-tag" onClick={(e) => handleLinkClick(e, 'activate-tag')}>Activate Tag</a>
+            </>
           )}
           
           {isLoggedIn ? (

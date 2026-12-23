@@ -15,7 +15,7 @@ const isValidIndianPlate = (raw) => {
 };
 
 export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
-  const { customer } = useCustomerAuth();
+  const { customer, token, isLoggedIn, openSignInModal, refreshCustomer } = useCustomerAuth();
   const [quantity, setQuantity] = useState(1);
   const [vehicleNo, setVehicleNo] = useState('');
   const [name, setName] = useState(() => customer?.name || '');
@@ -68,6 +68,12 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
     e.preventDefault();
     setErrorMessage('');
 
+    if (!isLoggedIn || !token) {
+      setErrorMessage('Please sign in with your mobile number first so your order and live delivery tracking stay linked to your account.');
+      openSignInModal();
+      return;
+    }
+
     if (!address.trim() || address.trim().length < 10) {
       setErrorMessage('Please enter your complete shipping address (House/Flat No., Street, City, Pincode) for physical sticker delivery.');
       return;
@@ -117,7 +123,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         // 1. Create Razorpay Order on Backend (authoritative pricing & real Razorpay order ID)
         const createOrderRes = await fetch(PAYMENT_API.createOrder, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({
             amount: totalPrice,
             sectorId: activeSector?.id || null,
@@ -132,6 +141,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         });
 
         orderData = await createOrderRes.json().catch(() => ({}));
+        if (createOrderRes.status === 401) {
+          openSignInModal();
+          throw new Error(orderData.error || 'Please sign in with your mobile number before placing an order.');
+        }
         if (!createOrderRes.ok || !orderData.orderId || !orderData.razorpayOrderCreated) {
           throw new Error(orderData.error || 'Failed to initialize Razorpay order. Please check gateway configuration.');
         }
@@ -167,7 +180,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
             // 3. Cryptographically verify signature and save order idempotently in DB
             const verifyRes = await fetch(PAYMENT_API.verify, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
@@ -188,6 +204,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
             if (verifyRes.ok && verifyResult.success && verifyResult.order) {
               pendingOrderRef.current = { signature: '', orderData: null };
               setLatestOrder(verifyResult.order);
+              refreshCustomer();
               try {
                 localStorage.setItem('carfrnd_last_order', JSON.stringify(verifyResult.order));
               } catch {}
@@ -359,6 +376,44 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '-6px 0 12px' }}>
                     Fields marked with <span className="req-star">*</span> are required for courier dispatch.
                   </p>
+
+                  {!isLoggedIn && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        flexWrap: 'wrap',
+                        padding: '10px 12px',
+                        background: '#FFF0F6',
+                        border: '1px solid #FBCFE8',
+                        borderRadius: 10,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <div style={{ fontSize: '0.78rem', color: '#9D174D', fontWeight: 700, lineHeight: 1.4 }}>
+                        Sign in via Mobile OTP required to place orders &amp; track delivery in your account.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={openSignInModal}
+                        style={{
+                          background: '#FF2B85',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          borderRadius: 8,
+                          padding: '6px 12px',
+                          fontSize: '0.76rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Sign In Now
+                      </button>
+                    </div>
+                  )}
 
                   {errorMessage && (
                     <div style={{
@@ -532,9 +587,13 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                         <Loader2 size={16} className="spin" style={{ animation: 'spin 1s linear infinite' }} />
                         <span>Opening Razorpay Secure Gateway...</span>
                       </>
+                    ) : !isLoggedIn ? (
+                      <>
+                        <Lock size={16} /> Sign In &amp; Pay ₹{totalPrice}
+                      </>
                     ) : (
                       <>
-                        <Lock size={16} /> Pay ₹{totalPrice} & Place Order
+                        <Lock size={16} /> Pay ₹{totalPrice} &amp; Place Order
                       </>
                     )}
                   </button>

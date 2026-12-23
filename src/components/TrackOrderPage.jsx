@@ -1,28 +1,73 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Search, Truck, CheckCircle2, Package, MapPin, ShieldCheck, Sparkles, HelpCircle } from 'lucide-react';
-import { PAYMENT_API } from '../config/api';
+import React, { useEffect, useState, useCallback } from 'react';
+import { ArrowLeft, Search, Truck, CheckCircle2, Package, MapPin, ShieldCheck, Sparkles, HelpCircle, Lock, RefreshCw } from 'lucide-react';
+import { PAYMENT_API, CUSTOMER_API } from '../config/api';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
 
 export default function TrackOrderPage({ initialOrderId, onNavigate }) {
+  const { isLoggedIn, token, customer, openSignInModal } = useCustomerAuth();
   const [orderInput, setOrderInput] = useState(initialOrderId || '');
   const [searchedId, setSearchedId] = useState(initialOrderId || '');
+  const [myOrders, setMyOrders] = useState([]);
   const [orderData, setOrderData] = useState(null);
   const [lookupError, setLookupError] = useState('');
   const [searching, setSearching] = useState(false);
 
+  const loadMyOrders = useCallback(async (preferredOrderId = '') => {
+    if (!isLoggedIn || !token) return;
+    setSearching(true);
+    try {
+      const res = await fetch(CUSTOMER_API.myOrders, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.orders)) {
+        setMyOrders(data.orders);
+        const targetId = preferredOrderId || searchedId || initialOrderId;
+        const matched =
+          (targetId
+            ? data.orders.find(
+                (o) =>
+                  String(o.orderId || '').toUpperCase() === String(targetId).toUpperCase() ||
+                  String(o.trackingNumber || '').toUpperCase() === String(targetId).toUpperCase()
+              )
+            : null) || data.orders[0] || null;
+        if (matched) {
+          setOrderData(matched);
+          setSearchedId(matched.orderId);
+          setOrderInput((prev) => prev || matched.orderId);
+          setLookupError('');
+        } else {
+          setOrderData(null);
+          setSearchedId('');
+        }
+      }
+    } catch {
+      // ignore transient network error during background refresh
+    } finally {
+      setSearching(false);
+    }
+  }, [isLoggedIn, token, searchedId, initialOrderId]);
+
   const lookupOrder = async (query) => {
+    if (!isLoggedIn || !token) {
+      openSignInModal();
+      return;
+    }
     const q = String(query || '').trim();
     if (!q) return;
     setSearching(true);
     setLookupError('');
     try {
-      const res = await fetch(PAYMENT_API.trackOrder(q));
+      const res = await fetch(PAYMENT_API.trackOrder(q), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.order) {
         setOrderData(data.order);
         setSearchedId(data.order.orderId || q.toUpperCase());
       } else {
         setOrderData(null);
-        setLookupError(data.error || 'No order found with that Order ID, Tracking Number, or Phone.');
+        setLookupError(data.error || 'No matching order found under your signed-in account.');
       }
     } catch {
       setLookupError('Unable to reach CarFrnd tracking service.');
@@ -32,10 +77,18 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
   };
 
   useEffect(() => {
-    if (initialOrderId) {
-      lookupOrder(initialOrderId);
+    if (!isLoggedIn || !token) {
+      setMyOrders([]);
+      setOrderData(null);
+      setLookupError('');
+      return;
     }
-  }, [initialOrderId]);
+    loadMyOrders(initialOrderId || '');
+    const timer = setInterval(() => {
+      loadMyOrders();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [isLoggedIn, token, initialOrderId]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -116,11 +169,35 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
       </div>
 
       <div className="container track-main-content">
+        {!isLoggedIn ? (
+          <div className="track-search-card glass-card" style={{ flexDirection: 'column', textAlign: 'center', padding: '40px 24px', gap: 14 }}>
+            <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#FFF0F6', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto' }}>
+              <Lock size={28} color="#FF2B85" />
+            </div>
+            <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#0F172A' }}>
+              Sign In to Track Your CarFrnd Orders
+            </h2>
+            <p style={{ margin: 0, maxWidth: 460, fontSize: '0.9rem', color: '#64748B', lineHeight: 1.55 }}>
+              Order tracking, delivery addresses, and shipment updates are protected and only visible inside your signed-in CarFrnd customer account.
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+              <button type="button" className="btn-primary" onClick={openSignInModal}>
+                Sign In with Mobile OTP
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => onNavigate('home')}>
+                Back to Home
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Search / Lookup Banner */}
         <div className="track-search-card glass-card">
           <div className="search-copy">
             <h2>Track Your CarFrnd Tag Order</h2>
-            <p>Enter your Order ID or registered mobile number to check delivery status.</p>
+            <p>
+              Signed in as <strong>{customer?.name || customer?.phone}</strong>. Select an order below or search by Order ID / Tracking No.
+            </p>
           </div>
 
           <form onSubmit={handleSearch} className="track-input-form">
@@ -128,7 +205,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
               <Search size={18} color="#94A3B8" />
               <input
                 type="text"
-                placeholder="Enter Order ID"
+                placeholder="Enter your Order ID"
                 value={orderInput}
                 onChange={(e) => setOrderInput(e.target.value)}
               />
@@ -136,8 +213,58 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
             <button type="submit" className="btn-primary btn-track-submit" disabled={searching}>
               {searching ? 'Checking...' : 'Track Status'}
             </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => loadMyOrders()}
+              disabled={searching}
+              title="Refresh live status from dashboard"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px', borderRadius: 10 }}
+            >
+              <RefreshCw size={15} /> Refresh
+            </button>
           </form>
         </div>
+
+        {myOrders.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+            {myOrders.map((ord) => {
+              const active = orderData?.orderId === ord.orderId;
+              return (
+                <button
+                  key={ord.orderId}
+                  type="button"
+                  onClick={() => {
+                    setOrderData(ord);
+                    setSearchedId(ord.orderId);
+                    setOrderInput(ord.orderId);
+                    setLookupError('');
+                  }}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 12,
+                    border: active ? '1.5px solid #FF2B85' : '1px solid #E2E8F0',
+                    background: active ? '#FFF0F6' : '#FFFFFF',
+                    color: active ? '#BE185D' : '#0F172A',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span>#{ord.orderId}</span>
+                  <span style={{ opacity: 0.7 }}>•</span>
+                  <span>{ord.vehicleNo}</span>
+                  <span style={{ background: '#F1F5F9', padding: '2px 7px', borderRadius: 999, fontSize: '0.72rem', color: '#334155' }}>
+                    {ord.status || 'Confirmed'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {lookupError && (
           <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 12, background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontWeight: 600, fontSize: '0.88rem' }}>
@@ -267,6 +394,8 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
             </div>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <style>{`

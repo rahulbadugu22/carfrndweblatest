@@ -1,9 +1,11 @@
 import { usePricing } from '../context/PricingContext';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
 import React from 'react';
 import { Mail } from 'lucide-react';
 
 export default function Footer({ onOpenOrderTag, onNavigate }) {
   const { customerPrice = 450 } = usePricing();
+  const { isLoggedIn, openSignInModal } = useCustomerAuth();
   return (
     <footer className="footer-section">
       <div className="container">
@@ -31,8 +33,30 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
             <ul className="footer-links">
               <li><a href="#app-showcase" onClick={() => { if (onNavigate) onNavigate('home'); }}>How CarFrnd Tag Works</a></li>
               <li><a href="#" onClick={(e) => { e.preventDefault(); onOpenOrderTag(); }}>Order CarFrnd Tag (₹{customerPrice})</a></li>
-              <li><a href="/activate-tag" onClick={(e) => { e.preventDefault(); if (onNavigate) onNavigate('activate-tag'); }}>Activate CarFrnd Tag</a></li>
-              <li><a href="/track-order" onClick={(e) => { e.preventDefault(); if (onNavigate) onNavigate('track-order'); }}>Track Your Order</a></li>
+              <li>
+                <a
+                  href="/activate-tag"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!isLoggedIn) openSignInModal();
+                    else if (onNavigate) onNavigate('activate-tag');
+                  }}
+                >
+                  Activate CarFrnd Tag
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/track-order"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (!isLoggedIn) openSignInModal();
+                    else if (onNavigate) onNavigate('track-order');
+                  }}
+                >
+                  Track Your Order
+                </a>
+              </li>
               <li><a href="#app-showcase" onClick={() => { if (onNavigate) onNavigate('home'); }}>Privacy & Phone Protection</a></li>
 
             </ul>
