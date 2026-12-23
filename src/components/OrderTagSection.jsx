@@ -17,37 +17,28 @@ const isValidIndianPlate = (raw) => {
 export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
   const { customer } = useCustomerAuth();
   const [quantity, setQuantity] = useState(1);
-  const [selectedSectorId, setSelectedSectorId] = useState('');
   const [vehicleNo, setVehicleNo] = useState('');
   const [name, setName] = useState(() => customer?.name || '');
   const [phone, setPhone] = useState(() => customer?.phone || '');
   const [email, setEmail] = useState(() => customer?.email || '');
-  const [address, setAddress] = useState(() => customer?.city || '');
+  const [address, setAddress] = useState('');
 
   useEffect(() => {
     if (!customer) return;
     setName((prev) => prev || customer.name || '');
     setPhone((prev) => prev || String(customer.phone || '').replace(/\D/g, '').slice(-10));
     setEmail((prev) => prev || customer.email || '');
-    setAddress((prev) => prev || customer.city || '');
   }, [customer]);
   const [orderConfirmed, setOrderConfirmed] = useState(false);
   const [latestOrder, setLatestOrder] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const { customerPrice, mrp, gstRate, gstEnabled, sectors, calculateOrderPricing } = usePricing();
-
-  React.useEffect(() => {
-    if (sectors.length > 0 && !selectedSectorId) {
-      const def = sectors.find((s) => s.code === 'WEB') || sectors[0];
-      if (def) setSelectedSectorId(String(def.id));
-    }
-  }, [sectors, selectedSectorId]);
+  const { customerPrice, sectors, calculateOrderPricing } = usePricing();
 
   const activeSector = React.useMemo(
-    () => sectors.find((s) => String(s.id) === String(selectedSectorId)) || sectors.find((s) => s.code === 'WEB') || sectors[0] || null,
-    [sectors, selectedSectorId]
+    () => sectors.find((s) => s.code === 'WEB') || null,
+    [sectors]
   );
   const calc = React.useMemo(
     () => calculateOrderPricing(activeSector, quantity),
@@ -75,11 +66,15 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
     e.preventDefault();
     setErrorMessage('');
 
-    if (!name.trim() || !phone.trim() || !vehicleNo.trim() || !address.trim()) {
-      setErrorMessage('Please fill out all mandatory details including Vehicle Number!');
+    if (!address.trim() || address.trim().length < 10) {
+      setErrorMessage('Please enter your complete shipping address (House/Flat No., Street, City, Pincode) for physical sticker delivery.');
       return;
     }
 
+    if (!name.trim()) {
+      setErrorMessage('Please enter your Full Name.');
+      return;
+    }
     if (/\d/.test(name.trim()) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(name.trim())) {
       setErrorMessage('Full Name must contain letters only (no numbers or symbols).');
       return;
@@ -228,8 +223,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
               <div className="glass-pill">
                 <Sparkles size={13} />
                 <span>
-                  {activeSector ? `${activeSector.name.toUpperCase()} — ` : 'CARFRND SMART TAG — '}
-                  ₹{unitPrice} (
+                  CARFRND SMART TAG — ₹{unitPrice} (
                   {calc.gstEnabled
                     ? calc.gstInclusive
                       ? `INCL. ${calc.gstRate}% GST`
@@ -315,9 +309,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
 
                   <div className="tracking-box">
                     <span>Order ID: <code>{latestOrder?.orderId || 'CF-NEW'}</code></span>
-                    {latestOrder?.sectorName && (
-                      <span>Sector: <strong>{latestOrder.sectorName} ({latestOrder.sectorCode})</strong></span>
-                    )}
                     {(latestOrder?.primarySerial || latestOrder?.serialNumber) && (
                       <span>
                         Tag Serial ID: <code>{(latestOrder?.serialNumbers || [latestOrder?.primarySerial || latestOrder?.serialNumber]).join(', ')}</code>
@@ -341,38 +332,11 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleOrderSubmit} className="order-checkout-form">
-                  <h3 className="form-head-title">Shipping & Contact Details</h3>
-
-                  {sectors.length > 0 && (
-                    <div className="form-group">
-                      <label>Sticker Sector / Category *</label>
-                      <select
-                        value={activeSector ? String(activeSector.id) : ''}
-                        onChange={(e) => setSelectedSectorId(e.target.value)}
-                        disabled={isProcessing}
-                        style={{
-                          width: '100%',
-                          padding: '10px 12px',
-                          borderRadius: '10px',
-                          border: '1px solid #CBD5E1',
-                          background: '#F8FAFC',
-                          fontSize: '0.88rem',
-                          fontWeight: 600,
-                          color: '#0F172A',
-                        }}
-                      >
-                        {sectors.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name} ({s.code}) — ₹{Number(s.sticker_price ?? 450)}/tag
-                            {Number(s.bulk_discount_qty || 0) > 0 && Number(s.bulk_discount_percent || 0) > 0
-                              ? ` (${s.bulk_discount_percent}% off ${s.bulk_discount_qty}+)`
-                              : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+                <form onSubmit={handleOrderSubmit} noValidate className="order-checkout-form">
+                  <h3 className="form-head-title">Shipping &amp; Contact Details</h3>
+                  <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '-6px 0 12px' }}>
+                    Fields marked with <span className="req-star">*</span> are required for courier dispatch.
+                  </p>
 
                   {errorMessage && (
                     <div style={{
@@ -393,7 +357,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   )}
 
                   <div className="form-group">
-                    <label>Full Name (Letters only)</label>
+                    <label>Full Name <span className="req-star">*</span> <span style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 500 }}>(Letters only)</span></label>
                     <input
                       type="text"
                       placeholder="Enter your full name"
@@ -405,7 +369,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   </div>
 
                   <div className="form-group">
-                    <label>Mobile Number (10 Digits)</label>
+                    <label>Mobile Number <span className="req-star">*</span> <span style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 500 }}>(10 Digits)</span></label>
                     <input
                       type="tel"
                       inputMode="numeric"
@@ -419,10 +383,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   </div>
 
                   <div className="form-group">
-                    <label>Email Address (For Receipt &amp; Tracking)</label>
+                    <label>Email Address <span style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 500 }}>(Optional — For Receipt &amp; Tracking)</span></label>
                     <input
                       type="email"
-                      placeholder="you@example.com"
+                      placeholder="you@example.com (optional)"
                       value={email}
                       onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
                       disabled={isProcessing}
@@ -435,20 +399,20 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. MH01AB1234"
+                      placeholder="e.g. MH01AB1234 or 22BH1234AA"
                       value={vehicleNo}
-                      maxLength={15}
-                      onChange={(e) => setVehicleNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15))}
+                      maxLength={13}
+                      onChange={(e) => setVehicleNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 13))}
                       disabled={isProcessing}
                       required
                     />
                   </div>
 
                   <div className="form-group">
-                    <label>Shipping Address</label>
+                    <label>Shipping Address <span className="req-star">*</span></label>
                     <textarea
                       rows={2}
-                      placeholder="Flat/House No., Street, City, State, Pincode"
+                      placeholder="House/Flat No., Street, Landmark, City, State, Pincode"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       disabled={isProcessing}
@@ -489,7 +453,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{quantity} × ₹{calc.unitPrice} ({calc.sectorName})</span>
+                        <span>{quantity} × ₹{calc.unitPrice} (CarFrnd Tag)</span>
                         <strong>₹{calc.baseSubtotal}</strong>
                       </div>
                       {calc.discountAmount > 0 && (
