@@ -280,18 +280,28 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
         .desktop-nav {
           display: flex;
           align-items: center;
-          gap: 28px;
+          gap: 22px;
         }
 
         .nav-link {
           color: #334155;
           text-decoration: none;
-          font-size: 0.92rem;
+          font-size: 0.9rem;
           font-weight: 700;
           display: flex;
           align-items: center;
           gap: 6px;
+          white-space: nowrap;
           transition: all 0.2s ease;
+        }
+
+        @media (max-width: 1140px) and (min-width: 901px) {
+          .desktop-nav {
+            gap: 14px;
+          }
+          .nav-link {
+            font-size: 0.84rem;
+          }
         }
 
         .nav-link:hover, .nav-link.active-nav {

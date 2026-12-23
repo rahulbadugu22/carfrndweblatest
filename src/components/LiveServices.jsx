@@ -134,8 +134,8 @@ export default function LiveServices({ onOpenOrderTag }) {
               <span>You're on the priority launch list ({emailOrPhone})!</span>
             </div>
           ) : (
-            <form onSubmit={handleSubscribe} className="notify-form-inline" style={{ flexDirection: 'column', alignItems: 'flex-end' }}>
-              <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+            <form onSubmit={handleSubscribe} className="notify-form-inline">
+              <div className="notify-input-row">
                 <input
                   type="text"
                   placeholder="Enter email or mobile number"
@@ -351,33 +351,51 @@ export default function LiveServices({ onOpenOrderTag }) {
 
         .notify-form-inline {
           display: flex;
-          align-items: center;
-          gap: 10px;
-          min-width: 380px;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 8px;
+          flex: 1 1 430px;
+          max-width: 540px;
+          min-width: 0;
+          width: 100%;
+        }
+
+        .notify-input-row {
+          display: flex;
+          align-items: stretch;
+          gap: 12px;
+          width: 100%;
         }
 
         .notify-input {
-          flex: 1;
-          padding: 12px 16px;
-          border-radius: 10px;
-          border: 1px solid #CBD5E1;
+          flex: 1 1 250px;
+          min-width: 0;
+          width: 100%;
+          padding: 13px 16px;
+          border-radius: 12px;
+          border: 1.5px solid #CBD5E1;
           background: #FFFFFF;
-          font-size: 0.9rem;
+          font-size: 0.94rem;
           outline: none;
           color: #0F172A;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         .notify-input:focus {
           border-color: var(--magenta);
+          box-shadow: 0 0 0 3px rgba(255, 43, 133, 0.14);
         }
 
         .notify-submit-btn {
-          padding: 12px 20px;
-          font-size: 0.88rem;
+          flex-shrink: 0;
+          padding: 13px 22px;
+          border-radius: 12px;
+          font-size: 0.9rem;
           white-space: nowrap;
           display: flex;
           align-items: center;
-          gap: 6px;
+          justify-content: center;
+          gap: 7px;
         }
 
         .notify-success-badge {
@@ -409,19 +427,36 @@ export default function LiveServices({ onOpenOrderTag }) {
 
           .services-notify-box {
             flex-direction: column;
+            align-items: stretch;
             text-align: center;
-            padding: 24px;
-            gap: 18px;
+            padding: 22px 16px;
+            gap: 16px;
           }
 
           .notify-form-inline {
+            flex: none;
             width: 100%;
-            min-width: unset;
-            flex-direction: column;
+            max-width: 100%;
+            min-width: 0;
+            align-items: stretch;
           }
 
-          .notify-input, .notify-submit-btn {
+          .notify-input-row {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
             width: 100%;
+          }
+
+          .notify-input {
+            flex: none;
+            width: 100%;
+            min-height: 46px;
+          }
+
+          .notify-submit-btn {
+            width: 100%;
+            min-height: 46px;
           }
         }
       `}</style>
