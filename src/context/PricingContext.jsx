@@ -5,8 +5,8 @@ const DEFAULT_PRICING = {
   customerPrice: 450,
   mrp: 799,
   basePrice: 25,
-  gstRate: 18,
-  gstEnabled: true,
+  gstRate: 0,
+  gstEnabled: false,
   gstInclusive: true,
   deliveryFee: 0,
 };
@@ -20,8 +20,8 @@ export function computeOrderPricing(sector, quantity = 1, fallback = DEFAULT_PRI
   const mrp = Number.isFinite(rawMrp) && rawMrp >= unitPrice ? Math.round(rawMrp * 100) / 100 : unitPrice;
 
   const gstEnabled =
-    sector?.gst_enabled !== undefined ? Boolean(sector.gst_enabled) : fallback.gstEnabled !== false;
-  const rawGst = Number(sector?.gst_rate ?? fallback.gstRate ?? 18);
+    sector?.gst_enabled !== undefined ? Boolean(sector.gst_enabled) : Boolean(fallback.gstEnabled);
+  const rawGst = Number(sector?.gst_rate ?? fallback.gstRate ?? 0);
   const gstRate = gstEnabled && Number.isFinite(rawGst) && rawGst >= 0 ? Math.min(100, rawGst) : 0;
   const gstInclusive = sector?.gst_inclusive !== undefined ? Boolean(sector.gst_inclusive) : true;
   const deliveryFee = Math.max(0, Number(sector?.delivery_fee ?? fallback.deliveryFee ?? 0) || 0);
@@ -114,8 +114,8 @@ export function PricingProvider({ children }) {
             customerPrice: parseFloat(data.customer_price) || 450,
             mrp: parseFloat(data.mrp) || 799,
             basePrice: parseFloat(data.base_price) || 25,
-            gstRate: parseFloat(data.gst_rate) || 18,
-            gstEnabled: data.gst_enabled !== false,
+            gstRate: parseFloat(data.gst_rate) || 0,
+            gstEnabled: Boolean(data.gst_enabled),
             gstInclusive: true,
             deliveryFee: parseFloat(data.delivery_fee) || 0,
           };

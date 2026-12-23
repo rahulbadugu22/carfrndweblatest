@@ -68,7 +68,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
     {
       id: 2,
       title: 'Decal Printed & Encoded',
-      desc: 'Weatherproof automotive decal manufactured with encrypted QR technology.',
+      desc: 'CarFrnd smart vehicle decal manufactured with encrypted QR technology.',
       timestamp: statusRank >= 2 ? 'Completed' : 'In Production Queue',
       completed: statusRank >= 2,
       current: statusRank === 2,
@@ -220,7 +220,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                 </div>
                 <div className="package-meta">
                   <h5>CarFrnd Smart Contact Tag</h5>
-                  <p>{orderData?.vehicleNo ? `Vehicle: ${orderData.vehicleNo}` : 'Weatherproof Automotive Decal'}</p>
+                  <p>{orderData?.vehicleNo ? `Vehicle: ${orderData.vehicleNo}` : 'CarFrnd Smart Vehicle Decal'}</p>
                   <span className="vehicle-pill">{orderData?.paymentStatus || 'PAID'}</span>
                 </div>
                 <span className="pkg-qty">Qty: {orderData?.quantity || 1}</span>

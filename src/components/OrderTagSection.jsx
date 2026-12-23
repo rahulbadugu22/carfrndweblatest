@@ -1,17 +1,36 @@
 import { API_BASE_URL, PAYMENT_API, RAZORPAY_KEY_ID } from '../config/api';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { usePricing } from '../context/PricingContext';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
 import confetti from 'canvas-confetti';
 
+const isValidIndianPlate = (raw) => {
+  const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.length < 6 || clean.length > 13) return false;
+  const digits = (clean.match(/\d/g) || []).length;
+  const letters = (clean.match(/[A-Z]/g) || []).length;
+  if (letters < 2 || digits < 3) return false;
+  return /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(clean) || /^[A-Z]{2,3}[0-9]{1,2}[A-Z]{0,3}[0-9]{3,4}$/.test(clean);
+};
+
 export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
+  const { customer } = useCustomerAuth();
   const [quantity, setQuantity] = useState(1);
   const [selectedSectorId, setSelectedSectorId] = useState('');
   const [vehicleNo, setVehicleNo] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
+  const [name, setName] = useState(() => customer?.name || '');
+  const [phone, setPhone] = useState(() => customer?.phone || '');
+  const [email, setEmail] = useState(() => customer?.email || '');
+  const [address, setAddress] = useState(() => customer?.city || '');
+
+  useEffect(() => {
+    if (!customer) return;
+    setName((prev) => prev || customer.name || '');
+    setPhone((prev) => prev || String(customer.phone || '').replace(/\D/g, '').slice(-10));
+    setEmail((prev) => prev || customer.email || '');
+    setAddress((prev) => prev || customer.city || '');
+  }, [customer]);
   const [orderConfirmed, setOrderConfirmed] = useState(false);
   const [latestOrder, setLatestOrder] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -78,8 +97,8 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
     }
 
     const cleanReg = vehicleNo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (cleanReg.length < 4 || cleanReg.length > 15 || !/[A-Z]/.test(cleanReg) || !/\d/.test(cleanReg)) {
-      setErrorMessage('Vehicle Number must contain both letters and numbers (e.g. MH01AB1234).');
+    if (!isValidIndianPlate(cleanReg)) {
+      setErrorMessage('Please enter a complete Vehicle Registration Number (e.g. MH01AB1234, KA05ME2097, or 22BH1234AA).');
       return;
     }
 
@@ -209,19 +228,19 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
               <div className="glass-pill">
                 <Sparkles size={13} />
                 <span>
-                  {activeSector ? `${activeSector.name.toUpperCase()} — ` : 'SPECIAL LAUNCH OFFER — '}
+                  {activeSector ? `${activeSector.name.toUpperCase()} — ` : 'CARFRND SMART TAG — '}
                   ₹{unitPrice} (
                   {calc.gstEnabled
                     ? calc.gstInclusive
                       ? `INCL. ${calc.gstRate}% GST`
                       : `+${calc.gstRate}% GST`
-                    : 'INCL. TAXES'}
+                    : 'Final Price'}
                   )
                 </span>
               </div>
 
               <h2 className="order-title">
-                Get Your Weatherproof <br />
+                Get Your <br />
                 <span className="magenta-gradient-text">CarFrnd Tag</span>
               </h2>
 
@@ -246,7 +265,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                     <Sparkles size={20} color="#FF2B85" />
                   </div>
                   <div className="feat-content">
-                    <h4>Weatherproof Automotive Decal</h4>
+                    <h4>CarFrnd Smart Vehicle Decal</h4>
                     <p>Durable Automotive Decal. Premium vinyl designed for use on automotive windshield.</p>
                   </div>
                 </div>
@@ -492,9 +511,9 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                         </div>
                       )}
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Shipping &amp; Handling</span>
+                        <span>{calc.deliveryFee === 0 ? 'Delivery' : 'Delivery Charges'}</span>
                         <strong style={{ color: calc.deliveryFee === 0 ? '#059669' : '#0F172A' }}>
-                          {calc.deliveryFee === 0 ? 'FREE' : `₹${calc.deliveryFee}`}
+                          {calc.deliveryFee === 0 ? 'FREE Delivery' : `₹${calc.deliveryFee}`}
                         </strong>
                       </div>
                       {calc.totalSavings > 0 && (
@@ -503,6 +522,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                           <span>₹{calc.totalSavings}</span>
                         </div>
                       )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, color: '#0F172A', paddingTop: 4, borderTop: '1px solid #E2E8F0' }}>
+                        <span>Final Payable Amount</span>
+                        <span>₹{totalPrice}</span>
+                      </div>
                     </div>
 
                     <div className="shipping-benefit-tag" style={{ marginTop: '6px' }}>
@@ -512,7 +535,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                           ? calc.gstInclusive
                             ? `INCL. ${calc.gstRate}% GST`
                             : `BASE + ${calc.gstRate}% GST`
-                          : 'TAX EXEMPT'}
+                          : 'FINAL PRICE • NO ADDITIONAL CHARGES'}
                       </span>
                     </div>
                   </div>

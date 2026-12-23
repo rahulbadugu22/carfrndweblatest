@@ -10,15 +10,19 @@ function formatCountdown(totalSec) {
 
 export default function OtpTimerBar({
   validityLeft = 0,
-  totalValidity = 120,
+  totalValidity = 300,
   resendLeft = 0,
+  resendCount = 0,
+  maxResends = 3,
+  reusedSameOtp = false,
   onResend,
   loading = false,
 }) {
-  const safeTotal = Math.max(1, Number(totalValidity || 120));
+  const safeTotal = Math.max(1, Number(totalValidity || 300));
   const pct = Math.max(0, Math.min(100, Math.round((validityLeft / safeTotal) * 100)));
   const isExpired = validityLeft <= 0;
-  const isExpiringSoon = !isExpired && validityLeft <= 30;
+  const isExpiringSoon = !isExpired && validityLeft <= 45;
+  const maxResendsReached = !isExpired && resendCount >= maxResends;
 
   const toneBg = isExpired ? '#FEF2F2' : isExpiringSoon ? '#FFFBEB' : '#F0FDF4';
   const toneBorder = isExpired ? '#FECACA' : isExpiringSoon ? '#FDE68A' : '#BBF7D0';
@@ -70,13 +74,31 @@ export default function OtpTimerBar({
           ) : (
             <span>
               {isExpiringSoon ? 'Expiring soon: ' : 'OTP valid for '}
-              <strong>{formatCountdown(validityLeft)}</strong> ({validityLeft}s)
+              <strong>{formatCountdown(validityLeft)}</strong>
             </span>
           )}
         </div>
 
         {/* 30s Resend Cooldown or Active Button */}
-        {resendLeft > 0 ? (
+        {maxResendsReached ? (
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              color: '#B45309',
+              background: '#FFFBEB',
+              border: '1px solid #FDE68A',
+              padding: '4px 10px',
+              borderRadius: 999,
+            }}
+          >
+            <Clock size={12} />
+            <span>New code in {formatCountdown(validityLeft)}</span>
+          </div>
+        ) : resendLeft > 0 ? (
           <div
             style={{
               display: 'inline-flex',
@@ -118,7 +140,7 @@ export default function OtpTimerBar({
             }}
           >
             <RotateCcw size={12} />
-            <span>{loading ? 'Sending...' : 'Resend OTP'}</span>
+            <span>{loading ? 'Sending...' : isExpired ? 'Request New OTP' : 'Resend Same OTP'}</span>
           </button>
         )}
       </div>
@@ -143,8 +165,10 @@ export default function OtpTimerBar({
         />
       </div>
 
-      <div style={{ fontSize: '0.72rem', color: '#64748B', lineHeight: 1.35 }}>
-        For your security, each OTP can only be used once and expires automatically. Cooldown: 30s between requests.
+      <div style={{ fontSize: '0.72rem', color: '#64748B', lineHeight: 1.4 }}>
+        {reusedSameOtp
+          ? `Same OTP re-sent for your convenience (${resendCount}/${maxResends} resends used). Valid for 5 minutes.`
+          : `Valid for 5 minutes. You can resend the same OTP up to ${maxResends} times (30s gap) if SMS is delayed.`}
       </div>
     </div>
   );

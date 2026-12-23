@@ -1,13 +1,82 @@
 import { usePricing } from '../context/PricingContext';
-import React, { useState } from 'react';
-import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { CUSTOMER_API } from '../config/api';
 
 export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNavigate }) {
   const { customerPrice = 450 } = usePricing();
-  const { customer, isLoggedIn, openSignInModal, openSignOutModal } = useCustomerAuth();
-  const [callForwarding, setCallForwarding] = useState(true);
-  const [towingAlerts, setTowingAlerts] = useState(true);
+  const { customer, token, isLoggedIn, openSignInModal, openSignOutModal, updateCustomerProfile, logout, showToast } = useCustomerAuth();
+  const [callForwarding, setCallForwarding] = useState(customer?.call_forwarding_enabled !== false);
+  const [towingAlerts, setTowingAlerts] = useState(customer?.towing_alerts_enabled !== false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+
+  useEffect(() => {
+    if (customer) {
+      setCallForwarding(customer.call_forwarding_enabled !== false);
+      setTowingAlerts(customer.towing_alerts_enabled !== false);
+    }
+    if (!isOpen) setConfirmDelete(false);
+  }, [customer, isOpen]);
+
+  const handleTogglePreference = async (field, nextVal) => {
+    const nextFwd = field === 'call_forwarding_enabled' ? nextVal : callForwarding;
+    const nextTow = field === 'towing_alerts_enabled' ? nextVal : towingAlerts;
+    setCallForwarding(nextFwd);
+    setTowingAlerts(nextTow);
+    updateCustomerProfile({
+      call_forwarding_enabled: nextFwd,
+      towing_alerts_enabled: nextTow,
+    });
+    if (!token) return;
+    setSavingPrefs(true);
+    try {
+      const res = await fetch(CUSTOMER_API.preferences, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          call_forwarding_enabled: nextFwd,
+          towing_alerts_enabled: nextTow,
+        }),
+      });
+      if (res.ok) {
+        showToast('Privacy setting updated & saved.', 'success');
+      }
+    } catch (err) {
+      console.warn('Could not persist preferences:', err);
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!token) return;
+    setDeletingAccount(true);
+    try {
+      const res = await fetch(CUSTOMER_API.deleteAccount, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        setConfirmDelete(false);
+        onClose();
+        logout();
+        showToast('Your CarFrnd account has been permanently deleted.', 'info');
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showToast(d.error || 'Unable to delete account right now.', 'error');
+      }
+    } catch {
+      showToast('Network error deleting account.', 'error');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -104,45 +173,49 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                       <span className="detail-val highlight">Masked Voice Calls</span>
                     </div>
                   </div>
-
-                  {/* Privacy controls */}
-                  <div className="tag-controls-list">
-                    <div className="control-row">
-                      <div className="control-meta">
-                        <PhoneCall size={14} color="#059669" />
-                        <span>Anonymous Masked Call Forwarding</span>
-                      </div>
-                      <label className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={callForwarding}
-                          onChange={(e) => setCallForwarding(e.target.checked)}
-                        />
-                        <span className="slider"></span>
-                      </label>
-                    </div>
-
-                    <div className="control-row">
-                      <div className="control-meta">
-                        <AlertTriangle size={14} color="#D97706" />
-                        <span>Emergency Parking & Towing Alerts</span>
-                      </div>
-                      <label className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={towingAlerts}
-                          onChange={(e) => setTowingAlerts(e.target.checked)}
-                        />
-                        <span className="slider"></span>
-                      </label>
-                    </div>
-                  </div>
                 </div>
               )}
+
+              {/* Persistent Privacy & Alert Controls (Always Saved in Database) */}
+              <div className="vehicle-tag-card" style={{ marginTop: 10 }}>
+                <div className="tag-controls-list" style={{ paddingTop: 0 }}>
+                  <div className="control-row">
+                    <div className="control-meta">
+                      <PhoneCall size={14} color="#059669" />
+                      <span>Anonymous Masked Call Forwarding</span>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        disabled={savingPrefs}
+                        checked={callForwarding}
+                        onChange={(e) => handleTogglePreference('call_forwarding_enabled', e.target.checked)}
+                      />
+                      <span className="slider"></span>
+                    </label>
+                  </div>
+
+                  <div className="control-row">
+                    <div className="control-meta">
+                      <AlertTriangle size={14} color="#D97706" />
+                      <span>Emergency Parking & Towing Alerts</span>
+                    </div>
+                    <label className="toggle-switch">
+                      <input
+                        type="checkbox"
+                        disabled={savingPrefs}
+                        checked={towingAlerts}
+                        onChange={(e) => handleTogglePreference('towing_alerts_enabled', e.target.checked)}
+                      />
+                      <span className="slider"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Bottom Actions */}
-            <div className="account-modal-footer">
+            <div className="account-modal-footer" style={{ flexWrap: 'wrap' }}>
               <button
                 className="btn-secondary btn-order-more"
                 onClick={() => {
@@ -151,6 +224,15 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                 }}
               >
                 + Activate Tag
+              </button>
+              <button
+                className="btn-secondary btn-order-more"
+                onClick={() => {
+                  onClose();
+                  if (onNavigate) onNavigate('track-order');
+                }}
+              >
+                <Truck size={14} /> Track Order
               </button>
               <button
                 className="btn-secondary btn-order-more"
@@ -171,6 +253,71 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
               >
                 <LogOut size={15} /> Sign Out
               </button>
+            </div>
+
+            {/* Delete Account Section */}
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #E2E8F0' }}>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#DC2626',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: 0,
+                  }}
+                >
+                  <Trash2 size={13} /> Delete My CarFrnd Account
+                </button>
+              ) : (
+                <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#991B1B' }}>
+                    Permanently delete your account? This cannot be undone.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={handleDeleteAccount}
+                      style={{
+                        background: '#DC2626',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: 8,
+                        padding: '6px 12px',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {deletingAccount ? 'Deleting...' : 'Yes, Delete Account'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      style={{
+                        background: '#FFFFFF',
+                        color: '#334155',
+                        border: '1px solid #CBD5E1',
+                        borderRadius: 8,
+                        padding: '6px 12px',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ) : (

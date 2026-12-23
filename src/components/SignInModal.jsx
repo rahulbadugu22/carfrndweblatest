@@ -34,8 +34,11 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
   const [devNotice, setDevNotice] = useState('');
   const [timer, setTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
-  const [validityTimer, setValidityTimer] = useState(120);
-  const [totalValidity, setTotalValidity] = useState(120);
+  const [validityTimer, setValidityTimer] = useState(300);
+  const [totalValidity, setTotalValidity] = useState(300);
+  const [resendCount, setResendCount] = useState(0);
+  const [maxResends, setMaxResends] = useState(3);
+  const [reusedSameOtp, setReusedSameOtp] = useState(false);
 
   const otpInputsRef = useRef([]);
 
@@ -54,8 +57,11 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       setTempToken('');
       setTimer(30);
       setCanResend(false);
-      setValidityTimer(120);
-      setTotalValidity(120);
+      setValidityTimer(300);
+      setTotalValidity(300);
+      setResendCount(0);
+      setMaxResends(3);
+      setReusedSameOtp(false);
     }
   }, [isOpen]);
 
@@ -104,13 +110,17 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       }
 
       const resendSec = Number(data.resendAfterSeconds || 30);
-      const validSec = Number(data.expiresInSeconds || 120);
+      const validSec = Number(data.expiresInSeconds || 300);
+      const totValidSec = Number(data.totalValiditySeconds || validSec || 300);
       setDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
       setStep(2);
       setTimer(resendSec);
       setCanResend(resendSec <= 0);
       setValidityTimer(validSec);
-      setTotalValidity(validSec);
+      setTotalValidity(totValidSec);
+      setResendCount(Number(data.resendCount || 0));
+      setMaxResends(Number(data.maxResends || 3));
+      setReusedSameOtp(Boolean(data.reusedExistingOtp));
       setOtp(['', '', '', '']);
       setTimeout(() => {
         if (otpInputsRef.current[0]) otpInputsRef.current[0].focus();
@@ -231,12 +241,16 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
         throw new Error(data.error || 'Could not resend OTP right now');
       }
       const resendSec = Number(data.resendAfterSeconds || 30);
-      const validSec = Number(data.expiresInSeconds || 120);
+      const validSec = Number(data.expiresInSeconds || 300);
+      const totValidSec = Number(data.totalValiditySeconds || validSec || 300);
       setDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
       setTimer(resendSec);
       setCanResend(resendSec <= 0);
       setValidityTimer(validSec);
-      setTotalValidity(validSec);
+      setTotalValidity(totValidSec);
+      setResendCount(Number(data.resendCount || 0));
+      setMaxResends(Number(data.maxResends || 3));
+      setReusedSameOtp(Boolean(data.reusedExistingOtp));
       setOtp(['', '', '', '']);
       if (otpInputsRef.current[0]) otpInputsRef.current[0].focus();
     } catch (err) {
@@ -456,6 +470,9 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
               validityLeft={validityTimer}
               totalValidity={totalValidity}
               resendLeft={timer}
+              resendCount={resendCount}
+              maxResends={maxResends}
+              reusedSameOtp={reusedSameOtp}
               onResend={handleResendOtp}
               loading={loading}
             />

@@ -1,18 +1,37 @@
 import { usePricing } from '../context/PricingContext';
 import React, { useState, useEffect } from 'react';
-import { Shield, ShieldCheck, QrCode, PhoneCall, AlertTriangle, CheckCircle2, Sparkles, ArrowRight } from 'lucide-react';
+import { Shield, ShieldCheck, QrCode, PhoneCall, AlertTriangle, CheckCircle2, Sparkles, ArrowRight, MessageSquare, Bell, Send } from 'lucide-react';
+
+const SAMPLE_NOTIFICATIONS = [
+  'Car Blocking Driveway / Gate — Urgent move needed',
+  'Headlights / Hazard Lights Left ON — Battery drain risk',
+  'Window / Sunroof Left Open — Please check vehicle',
+  'Tow Warning / No-Parking Alert — Move immediately',
+];
 
 export default function AppShowcaseSection({ onOpenOrderTag }) {
   const { customerPrice } = usePricing();
   const [scanStep, setScanStep] = useState(1);
+  const [demoMode, setDemoMode] = useState('call'); // 'call' | 'notification'
+  const [demoNotifications, setDemoNotifications] = useState([
+    { id: 1, text: SAMPLE_NOTIFICATIONS[0], time: 'Just now' },
+  ]);
+
+  const handleSendSampleNotification = () => {
+    setDemoNotifications((prev) => {
+      const nextMsg = SAMPLE_NOTIFICATIONS[prev.length % SAMPLE_NOTIFICATIONS.length];
+      return [{ id: Date.now(), text: nextMsg, time: 'Just now' }, ...prev.slice(0, 2)];
+    });
+  };
 
   // Auto-cycle through the CarFrnd Tag scanning flow
   useEffect(() => {
+    if (demoMode !== 'call') return undefined;
     const timer = setInterval(() => {
       setScanStep(prev => (prev >= 3 ? 1 : prev + 1));
     }, 2800);
     return () => clearInterval(timer);
-  }, []);
+  }, [demoMode]);
 
   return (
     <section id="app-showcase" className="section-padding app-showcase-section">
@@ -39,21 +58,52 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
         <div className="showcase-main-grid">
           {/* Left Side: CarFrnd Tag Details & Action CTAs */}
           <div className="showcase-controls-col">
-            {/* CarFrnd Tag Single Active Tab Pill */}
-            <div className="screen-tabs-bar">
-              <button className="screen-tab-btn active" type="button">
-                <Shield size={16} />
-                <span>CarFrnd Tag</span>
+            {/* Interactive Demo Mode Switch: Call vs Text & Multi-Notification */}
+            <div className="screen-tabs-bar" style={{ flexWrap: 'wrap' }}>
+              <button
+                className={`screen-tab-btn ${demoMode === 'call' ? 'active' : ''}`}
+                type="button"
+                onClick={() => setDemoMode('call')}
+                style={
+                  demoMode === 'call'
+                    ? undefined
+                    : { background: '#F8FAFC', borderColor: '#CBD5E1', color: '#475569', cursor: 'pointer' }
+                }
+              >
+                <PhoneCall size={15} />
+                <span>Call &amp; Scan Demo</span>
+              </button>
+              <button
+                className={`screen-tab-btn ${demoMode === 'notification' ? 'active' : ''}`}
+                type="button"
+                onClick={() => setDemoMode('notification')}
+                style={
+                  demoMode === 'notification'
+                    ? undefined
+                    : { background: '#F8FAFC', borderColor: '#CBD5E1', color: '#475569', cursor: 'pointer' }
+                }
+              >
+                <Bell size={15} />
+                <span>Text &amp; Notification Demo</span>
               </button>
             </div>
 
             {/* Active Info Text */}
-            <div className="active-screen-info">
-              <h3 className="info-title">Your Car's Smart Contact Tag</h3>
-              <p className="info-desc">
-                Stay connected about your car without sharing your personal phone number. Anyone can scan your CarFrnd Tag with their phone camera to notify you about your car without seeing your personal phone number.
-              </p>
-            </div>
+            {demoMode === 'call' ? (
+              <div className="active-screen-info">
+                <h3 className="info-title">Your Car's Smart Contact Tag</h3>
+                <p className="info-desc">
+                  Stay connected about your car without sharing your personal phone number. Anyone can scan your CarFrnd Tag with their phone camera to notify you or call anonymously.
+                </p>
+              </div>
+            ) : (
+              <div className="active-screen-info">
+                <h3 className="info-title">Instant Multi-Alert &amp; Text Notifications</h3>
+                <p className="info-desc">
+                  Bystanders can send <strong>multiple parking notifications</strong> anytime without installing any app. To receive interactive <strong>in-app Text messages &amp; live Push alerts</strong> on your phone, simply install the <strong>CarFrnd App</strong>.
+                </p>
+              </div>
+            )}
 
             {/* Key Value Perks */}
             <div className="carfrnd-tag-perks-list">
@@ -63,11 +113,11 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
               </div>
               <div className="perk-row">
                 <CheckCircle2 size={16} color="#059669" className="perk-icon" />
-                <span>Secure masked voice communication</span>
+                <span>Notifications can be sent multiple times cleanly (blocking, lights ON, tow alert)</span>
               </div>
               <div className="perk-row">
                 <CheckCircle2 size={16} color="#059669" className="perk-icon" />
-                <span>Instant alerts for blocking, window open, or towing</span>
+                <span>Install CarFrnd App to get live in-app Text Chat &amp; Push Notifications</span>
               </div>
             </div>
 
@@ -130,82 +180,123 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
                       </div>
                     </div>
 
-                    <h4 className="screen-hero-title">QR Safety Guard</h4>
+                    <h4 className="screen-hero-title">
+                      {demoMode === 'notification' ? 'Multi-Alert & Text Feed' : 'QR Safety Guard'}
+                    </h4>
 
-                    {/* Animated Flow Step Pills */}
-                    <div className="flow-step-tracker">
-                      <button
-                        type="button"
-                        className={`step-dot ${scanStep === 1 ? 'active' : ''}`}
-                        onClick={() => setScanStep(1)}
-                      >
-                        1. Scan
-                      </button>
-                      <button
-                        type="button"
-                        className={`step-dot ${scanStep === 2 ? 'active' : ''}`}
-                        onClick={() => setScanStep(2)}
-                      >
-                        2. Select Reason
-                      </button>
-                      <button
-                        type="button"
-                        className={`step-dot ${scanStep === 3 ? 'active' : ''}`}
-                        onClick={() => setScanStep(3)}
-                      >
-                        3. Masked Call
-                      </button>
-                    </div>
-
-                    {/* Step 1: Camera Scanner Viewfinder */}
-                    {scanStep === 1 && (
-                      <div className="mock-scanner-viewfinder">
-                        <div className="laser-scanner-line"></div>
-                        <div className="qr-box-centered">
-                          <QrCode size={56} color="#FFFFFF" className="mock-qr-icon" />
+                    {demoMode === 'notification' ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left' }}>
+                        <div style={{ fontSize: '0.68rem', background: '#EFF6FF', color: '#1E40AF', border: '1px solid #BFDBFE', padding: '6px 8px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <MessageSquare size={12} />
+                          <span>Install CarFrnd App for live in-app Text Chat</span>
                         </div>
-                        <span className="scan-radar-txt">Scanning CarFrnd Tag...</span>
-                        <span className="scan-vnum-detect">Vehicle: MH 01 AB 1234</span>
-                      </div>
-                    )}
-
-                    {/* Step 2: Issue Detected */}
-                    {scanStep === 2 && (
-                      <div className="mock-issue-detected-card">
-                        <div className="mock-vtag-row">
-                          <span className="vplate-bold">MH 01 AB 1234</span>
-                          <span className="vtag-id">Tag ID: KA560100MM1234</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {demoNotifications.map((n, idx) => (
+                            <div
+                              key={n.id}
+                              style={{
+                                background: idx === 0 ? '#FFF0F6' : '#FFFFFF',
+                                border: `1px solid ${idx === 0 ? '#FFD6E8' : '#E2E8F0'}`,
+                                borderRadius: 10,
+                                padding: '7px 9px',
+                                fontSize: '0.68rem',
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, color: '#0F172A', marginBottom: 2 }}>
+                                <span>CarFrnd Notification #{demoNotifications.length - idx}</span>
+                                <span style={{ color: '#059669' }}>{n.time}</span>
+                              </div>
+                              <div style={{ color: '#475569' }}>{n.text}</div>
+                            </div>
+                          ))}
                         </div>
-                        <div className="alert-select-box">
-                          <AlertTriangle size={14} color="#FF2B85" />
-                          <span>Car Blocking Driveway / Gate</span>
-                          <CheckCircle2 size={13} color="#10B981" style={{ marginLeft: 'auto' }} />
-                        </div>
-                        <div className="alert-dispatched-note">
-                          <span>● Secure alert routing initiated...</span>
-                        </div>
-                        <button className="phone-primary-action-btn" style={{ marginTop: '4px' }}>
-                          Connecting Masked Call...
+                        <button
+                          type="button"
+                          onClick={handleSendSampleNotification}
+                          className="phone-primary-action-btn"
+                          style={{ marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer' }}
+                        >
+                          <Send size={12} /> Send Another Notification (Demo)
                         </button>
                       </div>
-                    )}
+                    ) : (
+                      <>
+                        {/* Animated Flow Step Pills */}
+                        <div className="flow-step-tracker">
+                          <button
+                            type="button"
+                            className={`step-dot ${scanStep === 1 ? 'active' : ''}`}
+                            onClick={() => setScanStep(1)}
+                          >
+                            1. Scan
+                          </button>
+                          <button
+                            type="button"
+                            className={`step-dot ${scanStep === 2 ? 'active' : ''}`}
+                            onClick={() => setScanStep(2)}
+                          >
+                            2. Select Reason
+                          </button>
+                          <button
+                            type="button"
+                            className={`step-dot ${scanStep === 3 ? 'active' : ''}`}
+                            onClick={() => setScanStep(3)}
+                          >
+                            3. Masked Call
+                          </button>
+                        </div>
 
-                    {/* Step 3: Masked Call Connected */}
-                    {scanStep === 3 && (
-                      <div className="mock-masked-call-connected">
-                        <div className="call-pulse-circle">
-                          <PhoneCall size={22} color="#10B981" />
-                        </div>
-                        <span className="call-connected-txt">Masked Call Connected</span>
-                        <span className="call-sub-txt">Your Phone Number Stays Private</span>
-                        <div className="call-meta-box">
-                          <span>Scanner: Hidden</span>
-                          <span>Car Owner: Hidden</span>
-                        </div>
-                        <div className="call-timer-badge">
-                          <span>Call Active • 00:14</span>
-                        </div>
-                      </div>
+                        {/* Step 1: Camera Scanner Viewfinder */}
+                        {scanStep === 1 && (
+                          <div className="mock-scanner-viewfinder">
+                            <div className="laser-scanner-line"></div>
+                            <div className="qr-box-centered">
+                              <QrCode size={56} color="#FFFFFF" className="mock-qr-icon" />
+                            </div>
+                            <span className="scan-radar-txt">Scanning CarFrnd Tag...</span>
+                            <span className="scan-vnum-detect">Vehicle: MH 01 AB 1234</span>
+                          </div>
+                        )}
+
+                        {/* Step 2: Issue Detected */}
+                        {scanStep === 2 && (
+                          <div className="mock-issue-detected-card">
+                            <div className="mock-vtag-row">
+                              <span className="vplate-bold">MH 01 AB 1234</span>
+                              <span className="vtag-id">Tag ID: CF-APT-0001</span>
+                            </div>
+                            <div className="alert-select-box">
+                              <AlertTriangle size={14} color="#FF2B85" />
+                              <span>Car Blocking Driveway / Gate</span>
+                              <CheckCircle2 size={13} color="#10B981" style={{ marginLeft: 'auto' }} />
+                            </div>
+                            <div className="alert-dispatched-note">
+                              <span>● Multiple alerts &amp; notifications supported</span>
+                            </div>
+                            <button className="phone-primary-action-btn" style={{ marginTop: '4px' }}>
+                              Send Alert / Call Owner
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Step 3: Masked Call Connected */}
+                        {scanStep === 3 && (
+                          <div className="mock-masked-call-connected">
+                            <div className="call-pulse-circle">
+                              <PhoneCall size={22} color="#10B981" />
+                            </div>
+                            <span className="call-connected-txt">Masked Call Connected</span>
+                            <span className="call-sub-txt">Your Phone Number Stays Private</span>
+                            <div className="call-meta-box">
+                              <span>Scanner: Hidden</span>
+                              <span>Car Owner: Hidden</span>
+                            </div>
+                            <div className="call-timer-badge">
+                              <span>Call Active • Max 90s</span>
+                            </div>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
 

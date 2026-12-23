@@ -7,6 +7,35 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import QRScannerModal from './QRScannerModal';
 import OtpTimerBar from './OtpTimerBar';
 
+const CAR_BRAND_MODELS = {
+  'Maruti Suzuki': ['Swift', 'Baleno', 'Brezza', 'WagonR', 'Dzire', 'Ertiga', 'Grand Vitara', 'Fronx', 'Alto K10', 'Celerio', 'Ignis', 'Ciaz', 'XL6'],
+  Hyundai: ['Creta', 'i20', 'Grand i10 Nios', 'Venue', 'Verna', 'Exter', 'Aura', 'Alcazar', 'Tucson', 'Ioniq 5'],
+  Tata: ['Nexon', 'Punch', 'Tiago', 'Altroz', 'Harrier', 'Safari', 'Tigor', 'Curvv'],
+  Mahindra: ['Scorpio N', 'XUV700', 'XUV 3XO', 'Thar', 'Bolero', 'Scorpio Classic', 'XUV400'],
+  Kia: ['Seltos', 'Sonet', 'Carens', 'Syros', 'EV6'],
+  Honda: ['City', 'Amaze', 'Elevate'],
+  Toyota: ['Innova Hycross', 'Innova Crysta', 'Fortuner', 'Urban Cruiser Hyryder', 'Glanza', 'Taisor'],
+  MG: ['Hector', 'Astor', 'ZS EV', 'Comet EV', 'Windsor EV'],
+  Volkswagen: ['Virtus', 'Taigun', 'Tiguan'],
+  Skoda: ['Slavia', 'Kushaq', 'Kylaq', 'Kodiaq'],
+  Renault: ['Kwid', 'Triber', 'Kiger'],
+  Nissan: ['Magnite'],
+  Jeep: ['Compass', 'Meridian'],
+  BMW: ['3 Series', '5 Series', 'X1', 'X3', 'X5'],
+  'Mercedes-Benz': ['A-Class', 'C-Class', 'E-Class', 'GLA', 'GLC'],
+  Audi: ['A4', 'A6', 'Q3', 'Q5', 'Q7'],
+  Other: [],
+};
+
+const isValidIndianPlate = (raw) => {
+  const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (clean.length < 6 || clean.length > 13) return false;
+  const digits = (clean.match(/\d/g) || []).length;
+  const letters = (clean.match(/[A-Z]/g) || []).length;
+  if (letters < 2 || digits < 3) return false;
+  return /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(clean) || /^[A-Z]{2,3}[0-9]{1,2}[A-Z]{0,3}[0-9]{3,4}$/.test(clean);
+};
+
 export default function ActivateTagPage({ onNavigate, initialTag }) {
   const { currentCustomer, refreshCustomer } = useCustomerAuth();
 
@@ -19,8 +48,10 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
   const [tagId, setTagId] = useState(initialTag || getInitialTag());
   const [vehicleNo, setVehicleNo] = useState('');
   const [vehicleMake, setVehicleMake] = useState('');
-  const [vehicleType, setVehicleType] = useState('Car / SUV');
+  const [customMake, setCustomMake] = useState('');
+  const [vehicleType, setVehicleType] = useState('');
   const [vehicleModel, setVehicleModel] = useState('');
+  const [customModel, setCustomModel] = useState('');
   const [ownerName, setOwnerName] = useState(currentCustomer?.name || '');
   const [ownerPhone, setOwnerPhone] = useState(currentCustomer?.phone || '');
   const [sectorInfo, setSectorInfo] = useState(null);
@@ -161,18 +192,26 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
   const handleStep1Submit = async (e) => {
     e.preventDefault();
     setStep1Error('');
-    if (!tagId.trim()) return;
-    const data = await loadTagContext(tagId);
-    if (!data) {
-      setStep1Error(`QR Tag "${tagId.trim()}" was not found. Please check the Tag ID and try again.`);
+    const clean = tagId.trim();
+    if (!clean || clean.length < 3) {
+      setStep1Error('Please enter a valid Tag ID (e.g. CF-APT-0001) or scan the QR decal.');
+      return;
+    }
+    const data = await loadTagContext(clean);
+    if (!data || data.error) {
+      setStep1Error(data?.error || `QR Tag "${clean}" was not found. Please check the Tag ID and try again.`);
       return;
     }
     if (data.status === 'deactivated') {
-      setStep1Error('This QR Tag has been deactivated and cannot be activated.');
+      setStep1Error('This QR Tag has been blocked/disabled and cannot be activated.');
       return;
     }
     if (data.status === 'active' || data.call_only) {
-      setStep1Error(`Tag #${tagId.trim().toUpperCase()} is already active! Use Scan Tag to contact the owner.`);
+      setStep1Error(`Tag #${clean.toUpperCase()} is already Active / Linked! Use Scan Tag to contact the owner.`);
+      return;
+    }
+    if (!data.requires_registration) {
+      setStep1Error('Invalid or ineligible Tag ID. Please verify your physical tag.');
       return;
     }
     setStep(2);
@@ -182,8 +221,11 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
   const [otpError, setOtpError] = useState('');
   const [otpDevNotice, setOtpDevNotice] = useState('');
   const [otpResendTimer, setOtpResendTimer] = useState(0);
-  const [otpValidityTimer, setOtpValidityTimer] = useState(120);
-  const [otpTotalValidity, setOtpTotalValidity] = useState(120);
+  const [otpValidityTimer, setOtpValidityTimer] = useState(300);
+  const [otpTotalValidity, setOtpTotalValidity] = useState(300);
+  const [otpResendCount, setOtpResendCount] = useState(0);
+  const [otpMaxResends, setOtpMaxResends] = useState(3);
+  const [otpReusedSame, setOtpReusedSame] = useState(false);
   const [step2Error, setStep2Error] = useState('');
 
   useEffect(() => {
@@ -232,32 +274,26 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
     }
   };
 
-  const handleStep2Submit = (e) => {
-    e.preventDefault();
-    setStep2Error('');
+  const resolvedMakeValue = vehicleMake === 'Other' ? customMake.trim() : vehicleMake.trim();
+  const resolvedModelValue = vehicleModel === '__other__' ? customModel.trim() : vehicleModel.trim();
 
+  const validateStep2Fields = () => {
     const cleanName = ownerName.trim();
     if (!cleanName || cleanName.length < 2 || /\d/.test(cleanName) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(cleanName)) {
-      setStep2Error('Owner Full Name must contain letters only (no numbers or special characters).');
-      return;
+      return 'Owner Full Name must contain letters only (no numbers or special characters).';
     }
-
     const cleanReg = vehicleNo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (cleanReg.length < 4 || cleanReg.length > 15 || !/[A-Z]/.test(cleanReg) || !/\d/.test(cleanReg)) {
-      setStep2Error('Vehicle Registration Number must contain both letters and numbers (e.g. MH01AB1234).');
-      return;
+    if (!isValidIndianPlate(cleanReg)) {
+      return 'Please enter a complete Vehicle Registration Number (e.g. MH01AB1234, KA05ME2097, or 22BH1234AA). Incomplete values like "K0" cannot proceed.';
     }
-
-    const cleanMake = vehicleMake.trim();
-    if (!cleanMake || cleanMake.length < 2 || /\d/.test(cleanMake) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(cleanMake)) {
-      setStep2Error('Vehicle Make / Brand must contain letters only (no numbers).');
-      return;
+    if (!resolvedMakeValue || resolvedMakeValue.length < 2 || /\d/.test(resolvedMakeValue) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(resolvedMakeValue)) {
+      return 'Please select or enter a valid Vehicle Make / Brand (letters only).';
     }
-
-    const cleanModel = vehicleModel.trim();
-    if (!cleanModel || !/^[A-Za-z0-9][A-Za-z0-9\s.,\/-]*$/.test(cleanModel)) {
-      setStep2Error('Vehicle Model can only contain letters and numbers.');
-      return;
+    if (resolvedModelValue && !/^[A-Za-z0-9][A-Za-z0-9\s.,\/-]*$/.test(resolvedModelValue)) {
+      return 'Vehicle Model can only contain letters and numbers.';
+    }
+    if (!vehicleType) {
+      return 'Please select your Vehicle Type.';
     }
 
     const fields = Array.isArray(sectorInfo?.fields) ? sectorInfo.fields : [];
@@ -269,38 +305,43 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       }
       const val = String(rawVal ?? '').trim();
       if (f.required && !val) {
-        setStep2Error(`Please fill "${f.label}".`);
-        return;
+        return `Please fill "${f.label}".`;
       }
       if (!val) continue;
 
       const t = String(f.type || 'text').toLowerCase();
       if (t === 'text_only' && (/\d/.test(val) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(val))) {
-        setStep2Error(`"${f.label}" accepts letters only (no numbers).`);
-        return;
+        return `"${f.label}" accepts letters only (no numbers).`;
       }
       if (t === 'number' && !/^\d+$/.test(val)) {
-        setStep2Error(`"${f.label}" accepts numbers only (no letters).`);
-        return;
+        return `"${f.label}" accepts numbers only (no letters).`;
       }
       if (t === 'tel' && !/^\d{10}$/.test(val)) {
-        setStep2Error(`"${f.label}" must be a valid 10-digit mobile number.`);
-        return;
+        return `"${f.label}" must be a valid 10-digit mobile number.`;
       }
       if (t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-        setStep2Error(`Please enter a valid email address for "${f.label}".`);
-        return;
+        return `Please enter a valid email address for "${f.label}".`;
       }
       if (t === 'text' && !/^[A-Za-z0-9][A-Za-z0-9\s.,\/-]*$/.test(val)) {
-        setStep2Error(`"${f.label}" allows letters and numbers only.`);
-        return;
+        return `"${f.label}" allows letters and numbers only.`;
       }
       if (t === 'select' && Array.isArray(f.options) && f.options.length > 0 && !f.options.includes(val)) {
-        setStep2Error(`Please select a valid option for "${f.label}".`);
-        return;
+        return `Please select a valid option for "${f.label}".`;
       }
     }
+    return '';
+  };
 
+  const isStep2Valid = !validateStep2Fields();
+
+  const handleStep2Submit = (e) => {
+    e.preventDefault();
+    setStep2Error('');
+    const err = validateStep2Fields();
+    if (err) {
+      setStep2Error(err);
+      return;
+    }
     setStep(3);
   };
 
@@ -325,12 +366,16 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       const data = await res.json();
       if (res.ok && data.success) {
         const resendSec = Number(data.resendAfterSeconds || 30);
-        const validSec = Number(data.expiresInSeconds || 120);
+        const validSec = Number(data.expiresInSeconds || 300);
+        const totValidSec = Number(data.totalValiditySeconds || validSec || 300);
         setOtpSent(true);
-        setOtp('');
+        setOtp((prev) => (data.reusedExistingOtp ? prev : ''));
         setOtpResendTimer(resendSec);
         setOtpValidityTimer(validSec);
-        setOtpTotalValidity(validSec);
+        setOtpTotalValidity(totValidSec);
+        setOtpResendCount(Number(data.resendCount || 0));
+        setOtpMaxResends(Number(data.maxResends || 3));
+        setOtpReusedSame(Boolean(data.reusedExistingOtp));
         setOtpDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
       } else {
         if (res.status === 429 && data.retryAfterSeconds) {
@@ -396,8 +441,8 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
         body: JSON.stringify({
           tagId: tagId.trim(),
           vehicleNo: vehicleNo.trim().toUpperCase(),
-          vehicleMake: vehicleMake.trim() || vehicleType,
-          makeModel: vehicleModel.trim() || vehicleType,
+          vehicleMake: resolvedMakeValue || vehicleType,
+          makeModel: resolvedModelValue || '',
           vehicleType,
           ownerPhone: ownerPhone.trim(),
           emergencyPhone: emergencyPhone.trim() || sectorData.emergency_contact || '',
@@ -484,11 +529,11 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                 </div>
                 <h2>Enter Your CarFrnd Tag ID</h2>
                 <p>
-                  Find the 14-character alphanumeric Tag ID printed on your physical decal (e.g. <code>KA560100MM1234</code>) or scan the QR code.
+                  Enter the Tag ID printed under the sticker QR (e.g. <code>CF-APT-0001</code>) or scan your QR decal.
                 </p>
               </div>
 
-              {/* Instant QR Scan Action Card */}
+              {/* Instant QR Scan Action Card (Single Clean Scan Option) */}
               <div className="scan-promo-card">
                 <div className="scan-promo-left">
                   <div className="scan-promo-icon-ring">
@@ -516,7 +561,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
               </div>
 
               <div className="tag-or-divider">
-                <span>OR ENTER MANUALLY</span>
+                <span>OR ENTER TAG ID MANUALLY</span>
               </div>
 
               <form onSubmit={handleStep1Submit} className="activate-form">
@@ -526,40 +571,20 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   </div>
                 )}
                 <div className="form-group">
-                  <div className="label-with-action">
-                    <label className="activate-label">Tag ID (Printed on Decal)</label>
-                    <button
-                      type="button"
-                      className="label-scan-btn"
-                      onClick={() => setIsScannerOpen(true)}
-                    >
-                      <Camera size={13} />
-                      <span>Scan with Camera</span>
-                    </button>
-                  </div>
-
-                  <div className="tag-input-container">
-                    <input
-                      type="text"
-                      className={`activate-input font-mono ${scannedSuccess ? 'input-scanned-success' : ''}`}
-                      placeholder="e.g. KA560100MM1234"
-                      value={tagId}
-                      onChange={(e) => {
-                        setTagId(e.target.value.toUpperCase());
-                        setScannedSuccess(false);
-                      }}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="input-affix-scan-btn"
-                      onClick={() => setIsScannerOpen(true)}
-                      title="Scan QR Code with Camera"
-                    >
-                      <QrCode size={15} />
-                      <span>Scan</span>
-                    </button>
-                  </div>
+                  <label className="activate-label">Tag ID (Printed under decal QR)</label>
+                  <input
+                    type="text"
+                    maxLength={32}
+                    className={`activate-input font-mono ${scannedSuccess ? 'input-scanned-success' : ''}`}
+                    placeholder="e.g. CF-APT-0001"
+                    value={tagId}
+                    onChange={(e) => {
+                      setStep1Error('');
+                      setTagId(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
+                      setScannedSuccess(false);
+                    }}
+                    required
+                  />
 
                   {scannedSuccess ? (
                     <div className="scanned-success-hint">
@@ -580,8 +605,8 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   ) : (
                     <span className="input-hint">
                       {sectorInfo?.name
-                        ? `Detected Sector: ${sectorInfo.name} (${sectorInfo.code})${linkedApartment ? ` • Apartment: ${linkedApartment.name}` : ' • Unlinked stock (choose apartment next)'}`
-                        : <>Enter the code printed under decal QR, or tap <strong>Scan</strong> above.</>}
+                        ? `Detected Sector: ${sectorInfo.name} (${sectorInfo.code})${linkedApartment ? ` • Apartment: ${linkedApartment.name}` : ' • Unassigned stock'}`
+                        : <>Enter the Tag ID printed under decal QR (e.g. <strong>CF-APT-0001</strong>).</>}
                     </span>
                   )}
                 </div>
@@ -632,7 +657,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
 
                 <div className="form-group">
                   <label className="activate-label">
-                    Vehicle Registration Number * <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>(Text &amp; Numbers)</span>
+                    Vehicle Registration Number * <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>(e.g. MH01AB1234 or 22BH1234AA)</span>
                   </label>
                   <input
                     type="text"
@@ -641,56 +666,121 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                     value={vehicleNo}
                     onChange={(e) => {
                       setStep2Error('');
-                      setVehicleNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15));
+                      setVehicleNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 13));
                     }}
-                    maxLength={15}
+                    maxLength={13}
                     required
                   />
+                  {vehicleNo && !isValidIndianPlate(vehicleNo) && (
+                    <span style={{ fontSize: '0.74rem', color: '#DC2626', fontWeight: 600 }}>
+                      Enter a valid complete Indian registration number (e.g. KA05ME2097 or 22BH1234AA).
+                    </span>
+                  )}
                 </div>
 
                 <div className="form-row-2">
                   <div className="form-group">
                     <label className="activate-label">
-                      Vehicle Make / Brand * <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>(Letters only)</span>
+                      Vehicle Make / Brand *
                     </label>
-                    <input
-                      type="text"
-                      className="activate-input"
-                      placeholder="e.g. Hyundai, Tata, Maruti"
+                    <select
+                      className="activate-select"
                       value={vehicleMake}
                       onChange={(e) => {
+                        const chosen = e.target.value;
                         setStep2Error('');
-                        setVehicleMake(sanitizeByFieldType('text_only', e.target.value));
+                        setVehicleMake(chosen);
+                        setVehicleModel('');
+                        setCustomModel('');
                       }}
                       required
-                    />
+                    >
+                      <option value="">Select Brand</option>
+                      {Object.keys(CAR_BRAND_MODELS).map((brand) => (
+                        <option key={brand} value={brand}>
+                          {brand}
+                        </option>
+                      ))}
+                    </select>
+                    {vehicleMake === 'Other' && (
+                      <input
+                        type="text"
+                        className="activate-input"
+                        style={{ marginTop: 6 }}
+                        placeholder="Enter brand name (letters only)"
+                        value={customMake}
+                        onChange={(e) => {
+                          setStep2Error('');
+                          setCustomMake(sanitizeByFieldType('text_only', e.target.value));
+                        }}
+                        required
+                      />
+                    )}
                   </div>
 
                   <div className="form-group">
                     <label className="activate-label">
-                      Vehicle Model * <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>(Text &amp; Numbers)</span>
+                      Vehicle Model <span style={{ fontSize: 11, color: '#64748B', fontWeight: 500 }}>(Optional)</span>
                     </label>
-                    <input
-                      type="text"
-                      className="activate-input"
-                      placeholder="e.g. Creta SX, i20, Nexon"
-                      value={vehicleModel}
-                      onChange={(e) => {
-                        setStep2Error('');
-                        setVehicleModel(sanitizeByFieldType('text', e.target.value));
-                      }}
-                      required
-                    />
+                    {vehicleMake && Array.isArray(CAR_BRAND_MODELS[vehicleMake]) && CAR_BRAND_MODELS[vehicleMake].length > 0 ? (
+                      <>
+                        <select
+                          className="activate-select"
+                          value={vehicleModel}
+                          onChange={(e) => {
+                            setStep2Error('');
+                            setVehicleModel(e.target.value);
+                          }}
+                        >
+                          <option value="">Select Car Model (Optional)</option>
+                          {CAR_BRAND_MODELS[vehicleMake].map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                          <option value="__other__">Other Model (Enter Manually)</option>
+                        </select>
+                        {vehicleModel === '__other__' && (
+                          <input
+                            type="text"
+                            className="activate-input"
+                            style={{ marginTop: 6 }}
+                            placeholder="Enter car model (optional)"
+                            value={customModel}
+                            onChange={(e) => {
+                              setStep2Error('');
+                              setCustomModel(sanitizeByFieldType('text', e.target.value));
+                            }}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <input
+                        type="text"
+                        className="activate-input"
+                        placeholder="Select brand first or enter model (optional)"
+                        value={vehicleModel === '__other__' ? customModel : vehicleModel}
+                        onChange={(e) => {
+                          setStep2Error('');
+                          setVehicleModel(sanitizeByFieldType('text', e.target.value));
+                        }}
+                      />
+                    )}
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="activate-label">Vehicle Body Type</label>
+                  <label className="activate-label">Vehicle Body Type *</label>
                   <select
                     className="activate-select"
                     value={vehicleType}
-                    onChange={(e) => setVehicleType(e.target.value)}
+                    onChange={(e) => {
+                      setStep2Error('');
+                      setVehicleType(e.target.value);
+                    }}
+                    required
                   >
+                    <option value="">Select Vehicle Type</option>
                     <option value="Sedan">Sedan</option>
                     <option value="SUV">SUV / Compact SUV</option>
                     <option value="Hatchback">Hatchback</option>
@@ -912,7 +1002,11 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   <button type="button" className="btn-secondary" onClick={() => setStep(1)}>
                     Back
                   </button>
-                  <button type="submit" className="btn-primary flex-1 next-btn">
+                  <button
+                    type="submit"
+                    className="btn-primary flex-1 next-btn"
+                    disabled={!isStep2Valid}
+                  >
                     Continue to Owner & Privacy <ArrowRight size={16} />
                   </button>
                 </div>
@@ -984,6 +1078,9 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                       validityLeft={otpValidityTimer}
                       totalValidity={otpTotalValidity}
                       resendLeft={otpResendTimer}
+                      resendCount={otpResendCount}
+                      maxResends={otpMaxResends}
+                      reusedSameOtp={otpReusedSame}
                       onResend={handleSendOtp}
                       loading={otpLoading}
                     />

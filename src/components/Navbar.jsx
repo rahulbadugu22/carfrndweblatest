@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { QrCode, Smartphone, Sparkles, Menu, X, Wrench, User, LogOut } from 'lucide-react';
+import { QrCode, Smartphone, Sparkles, Menu, X, Wrench, User, LogOut, Truck } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { usePricing } from '../context/PricingContext';
 
@@ -71,6 +71,14 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           >
             <Wrench className="nav-icon" size={16} />
             Auto Services
+          </a>
+          <a
+            href="/track-order"
+            className={`nav-link ${currentView === 'track-order' ? 'active-nav' : ''}`}
+            onClick={(e) => handleLinkClick(e, 'track-order')}
+          >
+            <Truck className="nav-icon" size={16} />
+            Track Order
           </a>
           {/* Activate Tag only visible after customer signs in */}
           {isLoggedIn && (
@@ -166,6 +174,7 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           <a href="/" onClick={(e) => handleLinkClick(e, 'home')}>Home</a>
           <a href="#app-showcase" onClick={(e) => handleLinkClick(e, 'home', 'app-showcase')}>How CarFrnd Tag Works</a>
           <a href="#live-services" onClick={(e) => handleLinkClick(e, 'home', 'live-services')}>Auto Services</a>
+          <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>
           {isLoggedIn && (
             <a href="/activate-tag" onClick={(e) => handleLinkClick(e, 'activate-tag')}>Activate Tag</a>
           )}
@@ -247,23 +256,24 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           display: flex;
           align-items: center;
           text-decoration: none;
-          height: 52px;
-          min-width: 175px;
-          margin-right: 20px;
-          overflow: visible;
+          height: 48px;
+          min-width: auto;
+          margin-right: 12px;
+          position: relative;
+          z-index: 2;
         }
 
         .brand-logo-img {
-          height: 60px;
+          height: 42px;
           width: auto;
+          max-width: 170px;
           object-fit: contain;
-          transform: scale(2.2);
-          transform-origin: left center;
+          display: block;
           transition: transform 0.2s ease;
         }
 
         .brand-logo-img:hover {
-          transform: scale(2.28);
+          transform: scale(1.03);
         }
 
         .desktop-nav {
@@ -608,15 +618,14 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             display: none;
           }
           .brand-logo {
-            height: 44px;
+            height: 42px;
             min-width: auto;
-            margin-right: 4px;
+            margin-right: 6px;
             margin-left: 0;
           }
           .brand-logo-img {
-            height: 44px;
-            transform: scale(1.65);
-            transform-origin: left center;
+            height: 36px;
+            max-width: 138px;
           }
           .nav-actions {
             gap: 6px;
@@ -625,8 +634,8 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
         @media (max-width: 440px) {
           .brand-logo-img {
-            height: 40px;
-            transform: scale(1.4);
+            height: 32px;
+            max-width: 122px;
           }
           .btn-scan-header {
             padding: 5px 8px;

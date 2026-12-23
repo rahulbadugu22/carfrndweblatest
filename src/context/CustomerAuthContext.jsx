@@ -84,6 +84,17 @@ export function CustomerAuthProvider({ children }) {
     }
   }, [token]);
 
+  const updateCustomerProfile = (patch) => {
+    setCustomer((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem('carfrnd_customer_data', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
   return (
     <CustomerAuthContext.Provider
       value={{
@@ -94,6 +105,7 @@ export function CustomerAuthProvider({ children }) {
         login,
         logout,
         refreshCustomer,
+        updateCustomerProfile,
         isSignInModalOpen,
         openSignInModal: () => setIsSignInModalOpen(true),
         closeSignInModal: () => setIsSignInModalOpen(false),

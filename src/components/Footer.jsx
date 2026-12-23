@@ -32,6 +32,7 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
               <li><a href="#app-showcase" onClick={() => { if (onNavigate) onNavigate('home'); }}>How CarFrnd Tag Works</a></li>
               <li><a href="#" onClick={(e) => { e.preventDefault(); onOpenOrderTag(); }}>Order CarFrnd Tag (₹{customerPrice})</a></li>
               <li><a href="/activate-tag" onClick={(e) => { e.preventDefault(); if (onNavigate) onNavigate('activate-tag'); }}>Activate CarFrnd Tag</a></li>
+              <li><a href="/track-order" onClick={(e) => { e.preventDefault(); if (onNavigate) onNavigate('track-order'); }}>Track Your Order</a></li>
               <li><a href="#app-showcase" onClick={() => { if (onNavigate) onNavigate('home'); }}>Privacy & Phone Protection</a></li>
 
             </ul>
@@ -67,23 +68,21 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
           display: flex;
           align-items: center;
           text-decoration: none;
-          margin-bottom: 22px;
-          height: 56px;
-          min-width: 180px;
-          overflow: visible;
+          margin-bottom: 16px;
+          height: 46px;
         }
 
         .footer-logo-img {
-          height: 60px;
+          height: 42px;
           width: auto;
+          max-width: 180px;
           object-fit: contain;
-          transform: scale(2.2);
-          transform-origin: left center;
+          display: block;
           transition: transform 0.2s ease;
         }
 
         .footer-logo-img:hover {
-          transform: scale(2.28);
+          transform: scale(1.03);
         }
 
         .footer-brand-desc {
