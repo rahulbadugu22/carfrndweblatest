@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { QrCode, Smartphone, Sparkles, Menu, X, Wrench, User, LogOut, Truck } from 'lucide-react';
+import { QrCode, Smartphone, Sparkles, Menu, X, User, LogOut, Truck } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { usePricing } from '../context/PricingContext';
 
@@ -63,14 +63,6 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           >
             <Smartphone className="nav-icon" size={16} />
             How It Works
-          </a>
-          <a
-            href="#live-services"
-            className="nav-link"
-            onClick={(e) => handleLinkClick(e, 'home', 'live-services')}
-          >
-            <Wrench className="nav-icon" size={16} />
-            Auto Services
           </a>
           {/* Track Order & Activate Tag only visible after customer signs in */}
           {isLoggedIn && (
@@ -175,7 +167,6 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
           <a href="/" onClick={(e) => handleLinkClick(e, 'home')}>Home</a>
           <a href="#app-showcase" onClick={(e) => handleLinkClick(e, 'home', 'app-showcase')}>How CarFrnd Tag Works</a>
-          <a href="#live-services" onClick={(e) => handleLinkClick(e, 'home', 'live-services')}>Auto Services</a>
           {isLoggedIn && (
             <>
               <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>

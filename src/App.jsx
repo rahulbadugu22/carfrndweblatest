@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import AppShowcaseSection from './components/AppShowcaseSection';
-import LiveServices from './components/LiveServices';
 import OrderTagSection from './components/OrderTagSection';
 import FAQSection from './components/FAQSection';
 import Footer from './components/Footer';
@@ -189,12 +188,7 @@ function MainApp() {
               onOpenOrderTag={handleScrollToOrder}
             />
 
-            {/* 3. Live Auto Services Showcase */}
-            <LiveServices
-              onOpenOrderTag={handleScrollToOrder}
-            />
-
-            {/* 4. Order Tag Section */}
+            {/* 3. Order Tag Section */}
             <OrderTagSection
               onOpenBill={(order) => handleNavigate('bill', order)}
               onOpenTrackOrder={(orderId) => handleNavigate('track-order', orderId)}

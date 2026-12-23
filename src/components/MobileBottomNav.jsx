@@ -1,6 +1,6 @@
 import { usePricing } from '../context/PricingContext';
 import React, { useState, useEffect } from 'react';
-import { Home, ShoppingBag, Wrench, Sparkles, User } from 'lucide-react';
+import { Home, ShoppingBag, Smartphone, Sparkles, User } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 
 export default function MobileBottomNav({ onOpenOrderTag, onOpenAccount, onNavigate, currentView }) {
@@ -68,7 +68,7 @@ export default function MobileBottomNav({ onOpenOrderTag, onOpenAccount, onNavig
           <span>Home</span>
         </button>
 
-        {/* Dynamic Tab: Activate Tag if logged in, Services if guest */}
+        {/* Dynamic Tab: Activate Tag if logged in, How It Works if guest */}
         {isLoggedIn ? (
           <button
             className={`nav-tab-item ${currentView === 'activate-tag' ? 'active' : ''}`}
@@ -81,11 +81,11 @@ export default function MobileBottomNav({ onOpenOrderTag, onOpenAccount, onNavig
           </button>
         ) : (
           <button
-            className={`nav-tab-item ${activeTab === 'services' ? 'active' : ''}`}
-            onClick={() => scrollToSection('live-services', 'services')}
+            className={`nav-tab-item ${activeTab === 'how-it-works' ? 'active' : ''}`}
+            onClick={() => scrollToSection('app-showcase', 'how-it-works')}
           >
-            <Wrench size={20} />
-            <span>Services</span>
+            <Smartphone size={20} />
+            <span>How It Works</span>
           </button>
         )}
 
