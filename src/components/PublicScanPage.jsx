@@ -281,6 +281,7 @@ export default function PublicScanPage({ token, onNavigate }) {
             callSid: data.call.call_sid,
             mode: data.call.mode,
             message: data.call.message,
+            timeLimitSeconds: data.call.time_limit_seconds || data.timeLimitSeconds || 90,
             isSandbox: data.call.mode === 'sandbox'
           });
           setCallState(data.call.mode === 'sandbox' ? 'connected' : 'ringing');
@@ -798,7 +799,7 @@ export default function PublicScanPage({ token, onNavigate }) {
 
                       <div className="call-privacy-shield-box">
                         <Lock size={15} color="#059669" />
-                        <span><strong>100% Privacy Shield:</strong> Exotel Virtual Proxy masks both numbers. Neither you nor the driver can view each other's personal phone number.</span>
+                        <span><strong>100% Privacy Shield:</strong> Exotel Virtual Proxy masks both numbers. Calls automatically disconnect after <strong>90 seconds</strong>.</span>
                       </div>
                     </form>
                   </div>
@@ -827,7 +828,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                         <strong className="vc-number">09513886363</strong>
                       </div>
                       <p className="vc-hint">
-                        Pick up your phone when it rings to be connected to the owner of <strong>{verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg}</strong>.
+                        Pick up your phone when it rings to be connected to the owner of <strong>{verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg}</strong>. Max call duration: <strong>{callData?.timeLimitSeconds || 90}s</strong> (auto-disconnects).
                       </p>
                     </div>
 
