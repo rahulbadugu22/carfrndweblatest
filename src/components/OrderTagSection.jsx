@@ -1,5 +1,5 @@
 import { API_BASE_URL, PAYMENT_API, RAZORPAY_KEY_ID } from '../config/api';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { usePricing } from '../context/PricingContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -33,6 +33,8 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
   const [latestOrder, setLatestOrder] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const pendingOrderRef = useRef({ signature: '', orderData: null });
+  const verifyInFlightRef = useRef(false);
 
   const { customerPrice, sectors, calculateOrderPricing } = usePricing();
 
@@ -105,35 +107,44 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         throw new Error('Razorpay SDK failed to load. Please check your internet connection.');
       }
 
-      // 1. Create Razorpay Order on Backend (authoritative dynamic pricing by selected sector)
-      const createOrderRes = await fetch(PAYMENT_API.createOrder, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: totalPrice,
-          sectorId: activeSector?.id || null,
-          sectorCode: activeSector?.code || 'WEB',
-          phone: cleanPhone.slice(-10),
-          vehicleNo: vehicleNo.toUpperCase().trim(),
-          quantity,
-          name: name.trim(),
-          email: email.trim(),
-          address: address.trim()
-        })
-      });
+      const payloadSignature = `${totalPrice}|${quantity}|${cleanPhone.slice(-10)}|${cleanReg}|${address.trim()}`;
+      let orderData =
+        pendingOrderRef.current.signature === payloadSignature && pendingOrderRef.current.orderData
+          ? pendingOrderRef.current.orderData
+          : null;
 
-      const orderData = await createOrderRes.json();
-      if (!createOrderRes.ok || !orderData.orderId) {
-        throw new Error(orderData.error || 'Failed to initialize payment gateway.');
+      if (!orderData) {
+        // 1. Create Razorpay Order on Backend (authoritative pricing & real Razorpay order ID)
+        const createOrderRes = await fetch(PAYMENT_API.createOrder, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            amount: totalPrice,
+            sectorId: activeSector?.id || null,
+            sectorCode: 'WEB',
+            phone: cleanPhone.slice(-10),
+            vehicleNo: cleanReg,
+            quantity,
+            name: name.trim(),
+            email: email.trim(),
+            address: address.trim()
+          })
+        });
+
+        orderData = await createOrderRes.json().catch(() => ({}));
+        if (!createOrderRes.ok || !orderData.orderId || !orderData.razorpayOrderCreated) {
+          throw new Error(orderData.error || 'Failed to initialize Razorpay order. Please check gateway configuration.');
+        }
+        pendingOrderRef.current = { signature: payloadSignature, orderData };
       }
 
       // 2. Open Razorpay Checkout Modal
       const options = {
         key: orderData.keyId || RAZORPAY_KEY_ID,
-        amount: orderData.amount, // in paise from authoritative sector calculation
+        amount: orderData.amount,
         currency: orderData.currency || 'INR',
         name: 'CarFrnd',
-        description: `${quantity}x ${activeSector?.name || 'CarFrnd'} Smart QR Decal (${vehicleNo.toUpperCase().trim()})`,
+        description: `${quantity}x CarFrnd Smart QR Decal (${cleanReg})`,
         order_id: orderData.orderId,
         prefill: {
           name: name.trim(),
@@ -141,8 +152,8 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
           email: email.trim() || undefined
         },
         notes: {
-          sector: activeSector?.code || 'WEB',
-          vehicleNo: vehicleNo.toUpperCase().trim(),
+          sector: 'WEB',
+          vehicleNo: cleanReg,
           quantity: quantity.toString(),
           address: address.trim()
         },
@@ -150,8 +161,10 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
           color: '#FF2B85'
         },
         handler: async function (response) {
+          if (verifyInFlightRef.current) return;
+          verifyInFlightRef.current = true;
           try {
-            // 3. Cryptographically verify signature and save order in DB
+            // 3. Cryptographically verify signature and save order idempotently in DB
             const verifyRes = await fetch(PAYMENT_API.verify, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -160,19 +173,20 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
                 sectorId: activeSector?.id || null,
-                sectorCode: activeSector?.code || 'WEB',
+                sectorCode: 'WEB',
                 name: name.trim(),
                 phone: cleanPhone.slice(-10),
                 email: email.trim(),
-                vehicleNo: vehicleNo.toUpperCase().trim(),
+                vehicleNo: cleanReg,
                 quantity,
                 totalPrice,
                 address: address.trim()
               })
             });
 
-            const verifyResult = await verifyRes.json();
+            const verifyResult = await verifyRes.json().catch(() => ({}));
             if (verifyRes.ok && verifyResult.success && verifyResult.order) {
+              pendingOrderRef.current = { signature: '', orderData: null };
               setLatestOrder(verifyResult.order);
               try {
                 localStorage.setItem('carfrnd_last_order', JSON.stringify(verifyResult.order));
@@ -188,24 +202,32 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
             }
           } catch (vErr) {
             console.error('Signature verification call failed:', vErr);
-            setErrorMessage('Payment was charged, but confirmation timed out. Our team will verify and dispatch your order.');
+            setErrorMessage('Payment was charged, but confirmation timed out. Please retry verification or check Track Order.');
           } finally {
+            verifyInFlightRef.current = false;
             setIsProcessing(false);
           }
         },
         modal: {
           ondismiss: function () {
             setIsProcessing(false);
+            setErrorMessage('Payment checkout was cancelled. No amount was charged — you can retry whenever ready.');
           }
         }
       };
 
-      const rzpInstance = new window.Razorpay(options);
-      rzpInstance.on('payment.failed', function (failResp) {
-        setIsProcessing(false);
-        setErrorMessage(`Payment Failed: ${failResp.error?.description || 'Transaction was declined.'}`);
-      });
-      rzpInstance.open();
+      try {
+        const rzpInstance = new window.Razorpay(options);
+        rzpInstance.on('payment.failed', function (failResp) {
+          pendingOrderRef.current = { signature: '', orderData: null };
+          setIsProcessing(false);
+          setErrorMessage(`Payment Failed: ${failResp.error?.description || 'Transaction was declined. Please retry.'}`);
+        });
+        rzpInstance.open();
+      } catch (sdkErr) {
+        pendingOrderRef.current = { signature: '', orderData: null };
+        throw new Error(sdkErr?.message || 'Unable to open Razorpay Checkout window.');
+      }
     } catch (err) {
       console.error('Order creation error:', err);
       setErrorMessage(err.message || 'Unable to open payment modal. Please try again.');
@@ -528,7 +550,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                     gap: '6px'
                   }}>
                     <ShieldCheck size={14} color="#059669" />
-                    <span>Secured with 256-bit SSL via <strong>Razorpay</strong> (UPI, Cards, NetBanking)</span>
+                    <span>Secure payments powered by Razorpay – UPI, Cards &amp; NetBanking.</span>
                   </div>
 
                   <div className="trust-footer-row">
