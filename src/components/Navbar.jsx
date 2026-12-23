@@ -608,30 +608,41 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             display: none;
           }
           .brand-logo {
-            height: 48px;
-            min-width: 150px;
-            margin-right: 0;
-            margin-left: -12px;
+            height: 44px;
+            min-width: auto;
+            margin-right: 4px;
+            margin-left: 0;
           }
           .brand-logo-img {
-            height: 52px;
-            transform: scale(2.2);
+            height: 44px;
+            transform: scale(1.65);
             transform-origin: left center;
+          }
+          .nav-actions {
+            gap: 6px;
           }
         }
 
         @media (max-width: 440px) {
+          .brand-logo-img {
+            height: 40px;
+            transform: scale(1.4);
+          }
           .btn-scan-header {
-            padding: 6px 8px;
-            font-size: 0.76rem;
+            padding: 5px 8px;
+            font-size: 0.75rem;
             gap: 4px;
           }
           .btn-signin-nav {
-            padding: 6px 8px;
-            font-size: 0.76rem;
+            padding: 5px 8px;
+            font-size: 0.75rem;
             gap: 4px;
           }
           .btn-signin-nav .btn-signin-label {
+            font-size: 0.75rem;
+          }
+          .btn-account-pill {
+            padding: 4px 8px 4px 4px;
             font-size: 0.76rem;
           }
         }

@@ -16,6 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { CUSTOMER_API } from '../config/api';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import OtpTimerBar from './OtpTimerBar';
 
 export default function SignInModal({ isOpen, onClose, onNavigate }) {
   const { login } = useCustomerAuth();
@@ -33,6 +34,8 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
   const [devNotice, setDevNotice] = useState('');
   const [timer, setTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
+  const [validityTimer, setValidityTimer] = useState(120);
+  const [totalValidity, setTotalValidity] = useState(120);
 
   const otpInputsRef = useRef([]);
 
@@ -51,20 +54,25 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       setTempToken('');
       setTimer(30);
       setCanResend(false);
+      setValidityTimer(120);
+      setTotalValidity(120);
     }
   }, [isOpen]);
 
   useEffect(() => {
-    let interval = null;
-    if (step === 2 && timer > 0) {
-      interval = setInterval(() => {
-        setTimer((prev) => prev - 1);
-      }, 1000);
-    } else if (timer === 0) {
-      setCanResend(true);
-    }
+    if (step !== 2) return undefined;
+    const interval = setInterval(() => {
+      setTimer((prev) => {
+        if (prev <= 1) {
+          setCanResend(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+      setValidityTimer((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
     return () => clearInterval(interval);
-  }, [step, timer]);
+  }, [step]);
 
   if (!isOpen) return null;
 
@@ -88,13 +96,21 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       const data = await res.json();
 
       if (!res.ok) {
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setTimer(Number(data.retryAfterSeconds));
+          setCanResend(false);
+        }
         throw new Error(data.error || 'Failed to dispatch verification code');
       }
 
+      const resendSec = Number(data.resendAfterSeconds || 30);
+      const validSec = Number(data.expiresInSeconds || 120);
       setDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
       setStep(2);
-      setTimer(30);
-      setCanResend(false);
+      setTimer(resendSec);
+      setCanResend(resendSec <= 0);
+      setValidityTimer(validSec);
+      setTotalValidity(validSec);
       setOtp(['', '', '', '']);
       setTimeout(() => {
         if (otpInputsRef.current[0]) otpInputsRef.current[0].focus();
@@ -151,6 +167,10 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
 
   const verifyOtpCode = async (codeToVerify) => {
     setError('');
+    if (validityTimer <= 0) {
+      setError('OTP has expired. Please tap Resend OTP below to get a fresh code.');
+      return;
+    }
     const enteredCode = codeToVerify || otp.join('');
     if (enteredCode.length !== 4) {
       setError('Please enter the complete 4-digit code');
@@ -204,15 +224,23 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setTimer(Number(data.retryAfterSeconds));
+          setCanResend(false);
+        }
         throw new Error(data.error || 'Could not resend OTP right now');
       }
+      const resendSec = Number(data.resendAfterSeconds || 30);
+      const validSec = Number(data.expiresInSeconds || 120);
       setDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
-      setTimer(30);
-      setCanResend(false);
+      setTimer(resendSec);
+      setCanResend(resendSec <= 0);
+      setValidityTimer(validSec);
+      setTotalValidity(validSec);
       setOtp(['', '', '', '']);
       if (otpInputsRef.current[0]) otpInputsRef.current[0].focus();
     } catch (err) {
-      setError('Could not resend OTP right now');
+      setError(err.message || 'Could not resend OTP right now');
     } finally {
       setLoading(false);
     }
@@ -406,13 +434,15 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
               <button 
                 type="submit" 
                 className="btn-primary signin-submit-btn"
-                disabled={loading || otp.join('').length < 4}
+                disabled={loading || validityTimer <= 0 || otp.join('').length < 4}
               >
                 {loading ? (
                   <>
                     <RefreshCw size={16} className="animate-spin" />
                     <span>Verifying Code...</span>
                   </>
+                ) : validityTimer <= 0 ? (
+                  <span>OTP Expired — Tap Resend Below</span>
                 ) : (
                   <>
                     <span>Verify & Continue</span>
@@ -422,23 +452,13 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
               </button>
             </form>
 
-            <div className="signin-resend-row">
-              {canResend ? (
-                <button 
-                  type="button" 
-                  className="signin-resend-btn active"
-                  onClick={handleResendOtp}
-                  disabled={loading}
-                >
-                  <RotateCcw size={14} />
-                  <span>Resend Code via SMS</span>
-                </button>
-              ) : (
-                <span className="signin-timer-text">
-                  Resend code in <strong>{timer}s</strong>
-                </span>
-              )}
-            </div>
+            <OtpTimerBar
+              validityLeft={validityTimer}
+              totalValidity={totalValidity}
+              resendLeft={timer}
+              onResend={handleResendOtp}
+              loading={loading}
+            />
           </div>
         )}
 
@@ -934,6 +954,24 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
         @keyframes modalBoxPop {
           from { transform: scale(0.92); opacity: 0; }
           to { transform: scale(1); opacity: 1; }
+        }
+
+        @media (max-width: 480px) {
+          .signin-modal-backdrop {
+            padding: 12px;
+          }
+          .signin-modal-box {
+            padding: 24px 18px;
+            border-radius: 22px;
+          }
+          .signin-otp-grid {
+            gap: 8px;
+          }
+          .signin-otp-cell {
+            width: 50px;
+            height: 56px;
+            font-size: 1.45rem;
+          }
         }
       `}</style>
     </div>

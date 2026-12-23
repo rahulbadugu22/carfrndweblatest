@@ -2010,6 +2010,38 @@ export default function PublicScanPage({ token, onNavigate }) {
           justify-content: center;
           margin: 0 auto 16px auto;
         }
+
+        @media (max-width: 600px) {
+          .scan-page-container {
+            padding: 84px 12px 104px !important;
+          }
+          .scan-card-box {
+            padding: 20px 15px !important;
+            border-radius: 20px !important;
+          }
+          .call-steps-grid {
+            grid-template-columns: 1fr;
+            gap: 8px;
+          }
+          .c-step {
+            flex-direction: row;
+            justify-content: flex-start;
+            text-align: left;
+            padding: 10px 12px;
+          }
+          .masked-call-form {
+            padding: 14px;
+          }
+          .country-code-pill {
+            padding: 10px;
+            font-size: 0.86rem;
+          }
+          .phone-field {
+            font-size: 0.96rem;
+            padding: 10px;
+            min-width: 0;
+          }
+        }
       `}</style>
     </div>
   );

@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { CUSTOMER_API, PUBLIC_API } from '../config/api';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import QRScannerModal from './QRScannerModal';
+import OtpTimerBar from './OtpTimerBar';
 
 export default function ActivateTagPage({ onNavigate, initialTag }) {
   const { currentCustomer, refreshCustomer } = useCustomerAuth();
@@ -179,7 +180,20 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
 
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpError, setOtpError] = useState('');
+  const [otpDevNotice, setOtpDevNotice] = useState('');
+  const [otpResendTimer, setOtpResendTimer] = useState(0);
+  const [otpValidityTimer, setOtpValidityTimer] = useState(120);
+  const [otpTotalValidity, setOtpTotalValidity] = useState(120);
   const [step2Error, setStep2Error] = useState('');
+
+  useEffect(() => {
+    if (!otpSent) return undefined;
+    const interval = setInterval(() => {
+      setOtpResendTimer((prev) => (prev > 0 ? prev - 1 : 0));
+      setOtpValidityTimer((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [otpSent]);
 
   const sanitizeByFieldType = (type, raw) => {
     const val = String(raw ?? '');
@@ -296,19 +310,32 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       setOtpError('Please enter a valid 10-digit mobile number.');
       return;
     }
+    if (otpResendTimer > 0) {
+      setOtpError(`Please wait ${otpResendTimer}s before requesting another OTP.`);
+      return;
+    }
     setOtpLoading(true);
     setOtpError('');
     try {
       const res = await fetch(CUSTOMER_API.sendOtp, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: ownerPhone.trim() })
+        body: JSON.stringify({ phone: digits })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        const resendSec = Number(data.resendAfterSeconds || 30);
+        const validSec = Number(data.expiresInSeconds || 120);
         setOtpSent(true);
         setOtp('');
+        setOtpResendTimer(resendSec);
+        setOtpValidityTimer(validSec);
+        setOtpTotalValidity(validSec);
+        setOtpDevNotice(data.devNotice || (data.demo_otp ? `Sandbox OTP: ${data.demo_otp}` : ''));
       } else {
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setOtpResendTimer(Number(data.retryAfterSeconds));
+        }
         setOtpError(data.error || data.message || 'Failed to send OTP to mobile');
       }
     } catch (err) {
@@ -329,7 +356,15 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       setOtpError('Secondary Emergency Contact must be a 10-digit mobile number.');
       return;
     }
-    if (!otpSent || !/^\d{4}$/.test(otp.trim())) {
+    if (!otpSent) {
+      setOtpError('Please click Verify OTP to request a 4-digit SMS code first.');
+      return;
+    }
+    if (otpValidityTimer <= 0) {
+      setOtpError('Your OTP has expired. Please tap Resend OTP below to get a fresh code.');
+      return;
+    }
+    if (!/^\d{4}$/.test(otp.trim())) {
       setOtpError('Please enter the 4-digit OTP sent to your phone');
       return;
     }
@@ -930,6 +965,11 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                 {otpSent && (
                   <div className="form-group">
                     <label className="activate-label">Enter 4-Digit OTP received on SMS</label>
+                    {otpDevNotice && (
+                      <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E40AF', padding: '7px 12px', borderRadius: 9, fontSize: '0.8rem', fontWeight: 700, marginBottom: 4 }}>
+                        {otpDevNotice}
+                      </div>
+                    )}
                     <input
                       type="text"
                       inputMode="numeric"
@@ -939,6 +979,13 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                       onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       maxLength={4}
                       required
+                    />
+                    <OtpTimerBar
+                      validityLeft={otpValidityTimer}
+                      totalValidity={otpTotalValidity}
+                      resendLeft={otpResendTimer}
+                      onResend={handleSendOtp}
+                      loading={otpLoading}
                     />
                   </div>
                 )}
@@ -1002,7 +1049,11 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   <button type="button" className="btn-secondary" onClick={() => setStep(2)}>
                     Back
                   </button>
-                  <button type="submit" className="btn-primary flex-1 next-btn">
+                  <button
+                    type="submit"
+                    className="btn-primary flex-1 next-btn"
+                    disabled={submitting || (otpSent && otpValidityTimer <= 0)}
+                  >
                     <Lock size={16} /> Complete Activation
                   </button>
                 </div>

@@ -573,6 +573,16 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           color: #94A3B8;
           margin-top: 16px;
         }
+
+        @media (max-width: 520px) {
+          .account-modal-box {
+            padding: 20px 16px !important;
+            border-radius: 20px !important;
+          }
+          .v-details-grid {
+            grid-template-columns: 1fr;
+          }
+        }
       `}</style>
     </div>
   );
