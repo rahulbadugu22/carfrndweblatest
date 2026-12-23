@@ -69,13 +69,13 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
           align-items: center;
           text-decoration: none;
           margin-bottom: 16px;
-          height: 46px;
+          height: 44px;
         }
 
         .footer-logo-img {
-          height: 42px;
+          height: 36px;
           width: auto;
-          max-width: 180px;
+          max-width: 210px;
           object-fit: contain;
           display: block;
           transition: transform 0.2s ease;

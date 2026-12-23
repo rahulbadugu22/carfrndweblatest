@@ -261,12 +261,13 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           margin-right: 12px;
           position: relative;
           z-index: 2;
+          flex-shrink: 0;
         }
 
         .brand-logo-img {
-          height: 42px;
+          height: 34px;
           width: auto;
-          max-width: 170px;
+          max-width: 195px;
           object-fit: contain;
           display: block;
           transition: transform 0.2s ease;
@@ -624,8 +625,8 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             margin-left: 0;
           }
           .brand-logo-img {
-            height: 36px;
-            max-width: 138px;
+            height: 28px;
+            max-width: 155px;
           }
           .nav-actions {
             gap: 6px;
@@ -634,8 +635,8 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
         @media (max-width: 440px) {
           .brand-logo-img {
-            height: 32px;
-            max-width: 122px;
+            height: 24px;
+            max-width: 132px;
           }
           .btn-scan-header {
             padding: 5px 8px;
