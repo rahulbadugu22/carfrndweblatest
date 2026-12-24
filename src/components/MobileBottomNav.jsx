@@ -4,7 +4,7 @@ import { Home, ShoppingBag, Smartphone, Sparkles, User } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 
 export default function MobileBottomNav({ onOpenOrderTag, onOpenAccount, onNavigate, currentView }) {
-  const { customerPrice = 450 } = usePricing();
+  const { customerPrice = 490 } = usePricing();
   const [scrollTab, setScrollTab] = useState('home');
   const { isLoggedIn, openSignInModal } = useCustomerAuth();
 

@@ -4,7 +4,7 @@ import React from 'react';
 import { Mail } from 'lucide-react';
 
 export default function Footer({ onOpenOrderTag, onNavigate }) {
-  const { customerPrice = 450 } = usePricing();
+  const { customerPrice = 490 } = usePricing();
   const { isLoggedIn, openSignInModal } = useCustomerAuth();
   return (
     <footer className="footer-section">
@@ -92,14 +92,14 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
           display: flex;
           align-items: center;
           text-decoration: none;
-          margin-bottom: 16px;
-          height: 44px;
+          margin-bottom: 14px;
+          height: 36px;
         }
 
         .footer-logo-img {
-          height: 36px;
+          height: 26px;
           width: auto;
-          max-width: 210px;
+          max-width: 155px;
           object-fit: contain;
           display: block;
           transition: transform 0.2s ease;
@@ -208,13 +208,15 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
             gap: 28px;
           }
           .footer-logo {
-            margin-bottom: 20px;
-            height: 52px;
-            margin-left: -12px;
+            margin-bottom: 14px;
+            height: 34px;
+            margin-left: 0;
           }
           .footer-logo-img {
-            height: 56px;
-            transform: scale(2.2);
+            height: 24px;
+            width: auto;
+            max-width: 145px;
+            transform: none;
             transform-origin: left center;
           }
           .footer-bottom-bar {

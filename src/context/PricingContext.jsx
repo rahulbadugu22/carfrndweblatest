@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { PUBLIC_API } from '../config/api';
 
 const DEFAULT_PRICING = {
-  customerPrice: 450,
+  customerPrice: 490,
   mrp: 799,
   basePrice: 25,
   gstRate: 0,
@@ -13,8 +13,8 @@ const DEFAULT_PRICING = {
 
 export function computeOrderPricing(sector, quantity = 1, fallback = DEFAULT_PRICING) {
   const qty = Math.max(1, Math.min(10000, Number.parseInt(String(quantity), 10) || 1));
-  const rawPrice = Number(sector?.sticker_price ?? fallback.customerPrice ?? 450);
-  const unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 100) / 100 : 450;
+  const rawPrice = Number(sector?.sticker_price ?? fallback.customerPrice ?? 490);
+  const unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 100) / 100 : 490;
 
   const rawMrp = Number(sector?.mrp ?? fallback.mrp ?? 799);
   const mrp = Number.isFinite(rawMrp) && rawMrp >= unitPrice ? Math.round(rawMrp * 100) / 100 : unitPrice;
@@ -103,26 +103,22 @@ export function PricingProvider({ children }) {
       try {
         setLoading(true);
         const [priceRes, secRes] = await Promise.all([
-          fetch(PUBLIC_API.pricing || 'http://localhost:5100/api/settings/pricing').catch(() => null),
-          fetch(PUBLIC_API.sectors || 'http://localhost:5100/api/public/sectors').catch(() => null),
+          fetch(PUBLIC_API.pricing || 'http://localhost:5100/api/settings/pricing', { cache: 'no-store' }).catch(() => null),
+          fetch(PUBLIC_API.sectors || 'http://localhost:5100/api/public/sectors', { cache: 'no-store' }).catch(() => null),
         ]);
 
         let nextPricing = pricing;
         if (priceRes?.ok) {
           const data = await priceRes.json();
           nextPricing = {
-            customerPrice: parseFloat(data.customer_price) || 450,
-            mrp: parseFloat(data.mrp) || 799,
-            basePrice: parseFloat(data.base_price) || 25,
-            gstRate: parseFloat(data.gst_rate) || 0,
+            customerPrice: Number(data.customer_price ?? 490),
+            mrp: Number(data.mrp ?? 799),
+            basePrice: Number(data.base_price ?? 25),
+            gstRate: Number(data.gst_rate ?? 0),
             gstEnabled: Boolean(data.gst_enabled),
             gstInclusive: true,
-            deliveryFee: parseFloat(data.delivery_fee) || 0,
+            deliveryFee: Number(data.delivery_fee ?? 0),
           };
-          setPricing(nextPricing);
-          try {
-            localStorage.setItem('carfrnd_web_pricing', JSON.stringify(nextPricing));
-          } catch {}
         }
 
         if (secRes?.ok) {
@@ -130,18 +126,24 @@ export function PricingProvider({ children }) {
           if (Array.isArray(sData.sectors)) {
             setSectors(sData.sectors);
             const webSec = sData.sectors.find((s) => s.code === 'WEB') || sData.sectors[0];
-            if (webSec && !priceRes?.ok) {
-              setPricing((prev) => ({
-                ...prev,
-                customerPrice: Number(webSec.sticker_price ?? prev.customerPrice),
-                mrp: Number(webSec.mrp ?? prev.mrp),
-                gstRate: Number(webSec.gst_rate ?? prev.gstRate),
-                gstEnabled: webSec.gst_enabled !== false,
-                deliveryFee: Number(webSec.delivery_fee ?? prev.deliveryFee),
-              }));
+            if (webSec) {
+              nextPricing = {
+                ...nextPricing,
+                customerPrice: Number(webSec.sticker_price ?? nextPricing.customerPrice ?? 490),
+                mrp: Number(webSec.mrp ?? nextPricing.mrp ?? 799),
+                gstRate: Number(webSec.gst_rate ?? nextPricing.gstRate ?? 0),
+                gstEnabled: webSec.gst_enabled !== undefined ? Boolean(webSec.gst_enabled) : nextPricing.gstEnabled,
+                gstInclusive: webSec.gst_inclusive !== undefined ? Boolean(webSec.gst_inclusive) : true,
+                deliveryFee: Number(webSec.delivery_fee ?? nextPricing.deliveryFee ?? 0),
+              };
             }
           }
         }
+
+        setPricing(nextPricing);
+        try {
+          localStorage.setItem('carfrnd_web_pricing', JSON.stringify(nextPricing));
+        } catch {}
       } catch (err) {
         console.warn('Could not fetch dynamic pricing from backend, using default/cached:', err);
       } finally {
@@ -150,6 +152,9 @@ export function PricingProvider({ children }) {
     };
 
     fetchPricingAndSectors();
+    const handleFocus = () => fetchPricingAndSectors();
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
   }, []);
 
   const calculateOrderPricing = useCallback(

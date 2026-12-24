@@ -4,7 +4,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { usePricing } from '../context/PricingContext';
 
 export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, onNavigate, currentView }) {
-  const { customerPrice = 450 } = usePricing();
+  const { customerPrice = 490 } = usePricing();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 

@@ -3,8 +3,8 @@ import React from 'react';
 import { ShieldCheck, QrCode, Sparkles, ArrowRight, PhoneOff, CheckCircle2, Car } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
-export default function Hero({ onOpenOrderTag, onOpenDoorstepWash }) {
-  const { customerPrice = 450 } = usePricing();
+export default function Hero({ onOpenOrderTag }) {
+  const { customerPrice = 490 } = usePricing();
   return (
     <section className="hero-section">
       <div className="hero-bg-image"></div>
@@ -17,7 +17,7 @@ export default function Hero({ onOpenOrderTag, onOpenDoorstepWash }) {
           <div className="glass-pill hero-badge animate-float">
             <span className="badge-dot"></span>
             <Sparkles size={13} />
-            <span>CARFRND TAG IS NOW LIVE</span>
+            <span>CARFRND TAG – NOW AVAILABLE</span>
           </div>
 
           <h1 className="hero-title">
@@ -40,22 +40,17 @@ export default function Hero({ onOpenOrderTag, onOpenDoorstepWash }) {
               <CheckCircle2 size={16} className="bullet-icon" />
               <span>No App Required to Scan</span>
             </div>
-            <button
-              type="button"
-              className="bullet-item bullet-clickable"
-              onClick={onOpenDoorstepWash}
-              title="Click to view Doorstep Car Wash"
-            >
+            <div className="bullet-item">
               <CheckCircle2 size={16} className="bullet-icon" />
-              <span>Doorstep Car Wash</span>
-            </button>
+              <span>Receive Important Vehicle Alerts</span>
+            </div>
           </div>
 
           {/* Action CTAs */}
           <div className="hero-ctas">
             <button className="btn-primary hero-btn-main" onClick={onOpenOrderTag}>
               <Sparkles size={16} />
-              Get Your CarFrnd Tag — ₹{customerPrice}
+              Buy CarFrnd Tag — ₹{customerPrice}
             </button>
             <a href="#app-showcase" className="btn-secondary hero-btn-sec">
               How It Works
@@ -77,7 +72,7 @@ export default function Hero({ onOpenOrderTag, onOpenDoorstepWash }) {
             {/* Main Decal View */}
             <div className="decal-surface">
               <div className="radar-line"></div>
-              
+
               <div className="decal-inner">
                 <div className="qr-wrapper">
                   <QRCodeSVG
@@ -106,8 +101,8 @@ export default function Hero({ onOpenOrderTag, onOpenDoorstepWash }) {
             {/* Camera Scan Info Box */}
             <div className="quick-scan-prompt" style={{ cursor: 'default' }}>
               <div className="scan-prompt-text">
-                <span className="prompt-title">Scan this CarFrnd Tag with your Camera</span>
-                <span className="prompt-sub">Scan to contact the car owner privately</span>
+                <span className="prompt-title">Scan this QR code using your phone camera</span>
+                <span className="prompt-sub">Contact the vehicle owner without revealing your phone number</span>
               </div>
             </div>
           </div>

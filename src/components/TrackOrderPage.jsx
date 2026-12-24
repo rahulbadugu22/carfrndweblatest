@@ -105,48 +105,91 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
     return 1;
   })();
 
+  const formatShortDate = (dateVal) => {
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+
+  const addDaysLabel = (baseDateVal, minDays, maxDays) => {
+    const d1 = new Date(baseDateVal);
+    if (Number.isNaN(d1.getTime())) return 'Pending';
+    d1.setDate(d1.getDate() + minDays);
+    if (minDays === maxDays) return formatShortDate(d1);
+    const d2 = new Date(baseDateVal);
+    d2.setDate(d2.getDate() + maxDays);
+    const s1 = d1.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    const s2 = d2.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `${s1} – ${s2}`;
+  };
+
   const orderDateLabel = orderData?.createdAt
     ? new Date(orderData.createdAt).toLocaleString('en-IN')
-    : 'Awaiting Lookup';
+    : '';
+  const updatedDateLabel = orderData?.updatedAt
+    ? new Date(orderData.updatedAt).toLocaleString('en-IN')
+    : orderDateLabel;
+
+  const expectedDeliveryInfo = (() => {
+    if (!orderData) return { label: 'Expected Delivery', value: '—' };
+    if (statusRank >= 5) {
+      return { label: 'Delivered On', value: formatShortDate(orderData.updatedAt || orderData.createdAt) || 'Delivered' };
+    }
+    if (statusRank === 4) {
+      return { label: 'Expected Delivery', value: 'Expected Today' };
+    }
+    if (statusRank === 3) {
+      return { label: 'Expected Delivery', value: addDaysLabel(orderData.updatedAt || orderData.createdAt, 2, 3) };
+    }
+    return { label: 'Expected Delivery', value: addDaysLabel(orderData.createdAt, 4, 5) };
+  })();
 
   const trackingSteps = [
     {
       id: 1,
       title: 'Order Confirmed',
-      desc: `Payment of ₹${orderData?.totalPrice || 450} received. Order registered in the CarFrnd network.`,
-      timestamp: orderDateLabel,
+      desc: `Payment of ₹${orderData?.totalPrice || 490} received via Razorpay. Order registered in the CarFrnd network.`,
+      timestamp: statusRank >= 1 ? orderDateLabel : 'Pending',
       completed: statusRank >= 1,
       current: statusRank === 1,
     },
     {
       id: 2,
       title: 'Decal Printed & Encoded',
-      desc: 'CarFrnd smart vehicle decal manufactured with encrypted QR technology.',
-      timestamp: statusRank >= 2 ? 'Completed' : 'In Production Queue',
+      desc: statusRank >= 2
+        ? 'CarFrnd smart vehicle decal manufactured and QR encoded.'
+        : 'Awaiting decal printing and QR encoding.',
+      timestamp: statusRank >= 2 ? (statusRank === 2 ? updatedDateLabel : 'Completed') : 'Pending',
       completed: statusRank >= 2,
       current: statusRank === 2,
     },
     {
       id: 3,
-      title: 'Dispatched via Express Courier',
-      desc: orderData?.trackingNumber ? `Tracking ID: ${orderData.trackingNumber}` : 'Handed over to Express Courier Hub.',
-      timestamp: statusRank >= 3 ? 'In Transit' : 'Pending Dispatch',
+      title: 'Dispatched via Courier',
+      desc: statusRank >= 3
+        ? `Handed over to courier • Tracking ID: ${orderData?.trackingNumber || 'Assigned'}`
+        : 'Awaiting handover to courier partner.',
+      timestamp: statusRank >= 3 ? (statusRank === 3 ? updatedDateLabel : 'Dispatched') : 'Pending',
       completed: statusRank >= 3,
       current: statusRank === 3,
     },
     {
       id: 4,
       title: 'Out for Delivery',
-      desc: 'Courier executive will contact you for doorstep delivery.',
-      timestamp: statusRank >= 4 ? 'Today' : 'Expected in 2 business days',
+      desc: statusRank >= 4
+        ? 'Courier executive is out for doorstep delivery.'
+        : 'Awaiting courier out-for-delivery scan.',
+      timestamp: statusRank >= 4 ? (statusRank === 4 ? updatedDateLabel : 'Completed') : 'Pending',
       completed: statusRank >= 4,
       current: statusRank === 4,
     },
     {
       id: 5,
       title: 'Delivered to Doorstep',
-      desc: 'Package handed over. Scan or enter Tag ID to activate on your vehicle.',
-      timestamp: statusRank >= 5 ? 'Delivered' : 'Within 3–5 Business Days',
+      desc: statusRank >= 5
+        ? 'Package delivered. Scan or enter your Tag ID to activate on your vehicle.'
+        : 'Delivery confirmation pending.',
+      timestamp: statusRank >= 5 ? updatedDateLabel : 'Pending',
       completed: statusRank >= 5,
       current: statusRank === 5,
     }
@@ -196,7 +239,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
           <div className="search-copy">
             <h2>Track Your CarFrnd Tag Order</h2>
             <p>
-              Signed in as <strong>{customer?.name || customer?.phone}</strong>. Select an order below or search by Order ID / Tracking No.
+              Signed in as <strong>{customer?.name || customer?.phone}</strong>. Select an order below or search by your Order ID.
             </p>
           </div>
 
@@ -205,7 +248,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
               <Search size={18} color="#94A3B8" />
               <input
                 type="text"
-                placeholder="Enter your Order ID"
+                placeholder="Enter Your Order ID"
                 value={orderInput}
                 onChange={(e) => setOrderInput(e.target.value)}
               />
@@ -272,26 +315,28 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
           </div>
         )}
 
+        {orderData ? (
+        <>
         {/* Live Status Header Card */}
         <div className="status-hero-card glass-card">
           <div className="status-hero-left">
             <div className="status-badge-live">
               <span className="live-dot"></span>
-              <span>{(orderData?.status || 'ENTER ORDER ID').toUpperCase()}</span>
+              <span>{(orderData.status || 'Confirmed').toUpperCase()}</span>
             </div>
-            <h3 className="status-heading">{searchedId ? `Order #${searchedId}` : 'Track Order'}</h3>
+            <h3 className="status-heading">{`Order #${orderData.orderId}`}</h3>
             <p className="status-sub">
-              {orderData
-                ? `Tracking ${orderData.trackingNumber || 'Pending'}${orderData.primarySerial ? ` • Tag Serial: ${orderData.primarySerial}` : ''} • Vehicle: ${orderData.vehicleNo || 'N/A'} • Amount: ₹${orderData.totalPrice}`
-                : 'Enter your Order ID, Tracking Number, Tag Serial, or 10-digit Mobile Number above to view live shipment status.'}
+              {`${statusRank >= 3 && orderData.trackingNumber ? `Tracking ${orderData.trackingNumber} • ` : ''}${orderData.primarySerial ? `Tag Serial: ${orderData.primarySerial} • ` : ''}Vehicle: ${orderData.vehicleNo || 'N/A'} • Amount: ₹${orderData.totalPrice}`}
             </p>
           </div>
 
           <div className="status-hero-right">
             <div className="delivery-est-box">
-              <span className="est-label">Estimated Delivery</span>
-              <span className="est-date">3–5 Business Days</span>
-              <span className="est-courier">Carrier: <strong>Express Courier Partner</strong></span>
+              <span className="est-label">{expectedDeliveryInfo.label}</span>
+              <span className="est-date">{expectedDeliveryInfo.value}</span>
+              <span className="est-courier">
+                Carrier: <strong>{statusRank >= 3 ? 'Express Courier Partner' : 'CarFrnd Fulfillment'}</strong>
+              </span>
             </div>
           </div>
         </div>
@@ -347,10 +392,10 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                 </div>
                 <div className="package-meta">
                   <h5>CarFrnd Smart Contact Tag</h5>
-                  <p>{orderData?.vehicleNo ? `Vehicle: ${orderData.vehicleNo}` : 'CarFrnd Smart Vehicle Decal'}</p>
-                  <span className="vehicle-pill">{orderData?.paymentStatus || 'PAID'}</span>
+                  <p>{orderData.vehicleNo ? `Vehicle: ${orderData.vehicleNo}` : 'CarFrnd Smart Vehicle Decal'}</p>
+                  <span className="vehicle-pill">{orderData.paymentStatus || 'PAID'}</span>
                 </div>
-                <span className="pkg-qty">Qty: {orderData?.quantity || 1}</span>
+                <span className="pkg-qty">Qty: {orderData.quantity || 1}</span>
               </div>
 
               <div className="feature-tags-wrap">
@@ -367,11 +412,9 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                 <span>Delivery Address</span>
               </div>
               <div className="address-content">
-                <strong>{orderData?.name || 'Customer Address'}</strong>
-                <p>{orderData?.address || 'Search your Order ID or Mobile Number above to view delivery details.'}</p>
-                <span className="phone-num">
-                  {orderData?.phone ? `Mobile: ${orderData.phone}` : 'Mobile: Verified Orders Only'}
-                </span>
+                <strong>{orderData.name}</strong>
+                <p>{orderData.address}</p>
+                <span className="phone-num">{`Mobile: ${orderData.phone}`}</span>
               </div>
             </div>
 
@@ -394,6 +437,18 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
             </div>
           </div>
         </div>
+        </>
+        ) : !lookupError && (
+          <div className="glass-card" style={{ padding: '28px 22px', textAlign: 'center', color: '#475569' }}>
+            <Package size={32} color="#FF2B85" style={{ marginBottom: 8 }} />
+            <h4 style={{ margin: '0 0 6px 0', color: '#0F172A' }}>
+              {searching ? 'Checking your orders...' : 'No Orders Selected'}
+            </h4>
+            <p style={{ margin: 0, fontSize: '0.88rem' }}>
+              Enter your Order ID (e.g. <code>CF-656690</code>) above to view live shipment updates for orders placed under your account.
+            </p>
+          </div>
+        )}
           </>
         )}
       </div>

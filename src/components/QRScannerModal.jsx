@@ -134,6 +134,8 @@ export default function QRScannerModal({
 }) {
   const [selectedGoal, setSelectedGoal] = useState(defaultGoal);
   const [inputTab, setInputTab] = useState('camera'); // 'camera' | 'upload' | 'manual'
+  const isActivationMode = Boolean(onScanSuccess) || selectedGoal === 'activate';
+  const canUploadPhoto = !isActivationMode;
   const [manualCodeInput, setManualCodeInput] = useState('');
   const [manualInputError, setManualInputError] = useState('');
 
@@ -224,7 +226,7 @@ export default function QRScannerModal({
         cameraSpec,
         scanConfig,
         (decodedText) => {
-          handleDecodedCode(decodedText);
+          handleDecodedCode(decodedText, 'camera');
         },
         () => {}
       );
@@ -250,9 +252,17 @@ export default function QRScannerModal({
       if (errStr.includes('NotAllowedError') || errStr.includes('Permission')) {
         setErrorMessage('Camera access was denied. Please allow camera permissions in your browser or enter Tag ID manually.');
       } else if (errStr.includes('NotFoundError') || errStr.includes('No cameras')) {
-        setErrorMessage('No camera was detected. You can upload an image or type the Tag ID manually.');
+        setErrorMessage(
+          canUploadPhoto
+            ? 'No camera was detected. You can upload an image or enter the Tag ID manually.'
+            : 'No camera was detected. Please enter the Tag ID manually.'
+        );
       } else {
-        setErrorMessage('Could not open camera stream. You can upload a photo or type the Tag ID manually.');
+        setErrorMessage(
+          canUploadPhoto
+            ? 'Could not open camera stream. You can upload a photo or enter the Tag ID manually.'
+            : 'Could not open camera stream. Please enter the Tag ID manually.'
+        );
       }
     }
   };
@@ -306,7 +316,7 @@ export default function QRScannerModal({
       try { await fileScanner.clear(); } catch (cErr) {}
 
       if (decodedResult) {
-        handleDecodedCode(decodedResult);
+        handleDecodedCode(decodedResult, 'upload');
       } else {
         throw new Error('No QR code detected in this photo');
       }
@@ -321,11 +331,24 @@ export default function QRScannerModal({
     }
   };
 
-  // Resolve Tag based on selected Goal
-  const resolveTag = async (tagCode, goalToUse = selectedGoal) => {
+  // Resolve Tag strictly separating Activation (Camera/Manual only) vs Owner Contact (Camera/Upload/Manual)
+  const resolveTag = async (tagCode, goalToUse = selectedGoal, scanSource = inputTab) => {
     const clean = extractTagIdFromText(tagCode);
     if (!clean) {
       setManualInputError('Please enter a valid Tag ID or scan a CarFrnd QR code.');
+      return;
+    }
+
+    // Security guard: photo upload must never trigger tag activation
+    if (scanSource === 'upload' && (Boolean(onScanSuccess) || goalToUse === 'activate')) {
+      setResolutionResult({
+        status: 'blocked',
+        tagId: clean,
+        title: 'Photo Upload Not Allowed for Activation',
+        message: 'For security, new CarFrnd Tags must be activated using Live Camera Scan or manual Tag ID entry.',
+        allowRetryCamera: true,
+        allowRetryManual: true,
+      });
       return;
     }
 
@@ -333,13 +356,11 @@ export default function QRScannerModal({
     setResolving(true);
     setResolutionResult(null);
 
-    // Audio chime & haptics
     playSuccessBeep();
     if (navigator.vibrate) {
       try { navigator.vibrate([50, 40, 100]); } catch (e) {}
     }
 
-    // Stop camera video stream
     await stopScanner();
 
     // 1. Direct callback override (e.g. from ActivateTagPage step 1)
@@ -347,96 +368,120 @@ export default function QRScannerModal({
       setTimeout(() => {
         onScanSuccess(clean);
         onClose();
-      }, 500);
+      }, 450);
       return;
     }
 
-    // 2. Explicit User Selection: 'complaint' / 'Reach Owner'
-    // Immediately navigates to public-scan (/q/:token) where last 4 digits verification gate, call, and SMS alerts live!
-    if (goalToUse === 'complaint') {
-      setResolutionResult({
-        status: 'activated',
-        tagId: clean,
-        message: 'Opening Vehicle Owner Reach-Out & Assistance Portal...'
-      });
-      setTimeout(() => {
-        if (onNavigate) onNavigate('public-scan', clean);
-        onClose();
-      }, 500);
-      return;
-    }
-
-    // 3. Explicit User Selection: 'activate'
-    if (goalToUse === 'activate') {
-      setResolutionResult({
-        status: 'unassigned',
-        tagId: clean,
-        message: 'Opening Tag Activation Form...'
-      });
-      setTimeout(() => {
-        if (onNavigate) onNavigate('activate-tag', { tag: clean });
-        onClose();
-      }, 500);
-      return;
-    }
-
-    // 4. Auto-Detect: Check live tag status with backend
+    // 2. Always verify live tag status so scanner clearly distinguishes Activated vs Unactivated tags
     try {
       const res = await fetch(PUBLIC_API.scanTag(clean));
       const data = await res.json().catch(() => null);
 
-      if ((data && data.valid && data.status === 'ACTIVATED') || (data && data.status === 'active' && data.accessible)) {
-        // Tag is ACTIVATED -> Bystander reach-out / complaint flow
+      const isActivatedTag =
+        Boolean(data && ((data.valid && data.status === 'ACTIVATED') || (data.status === 'active' && data.accessible)));
+      const isUnactivatedTag =
+        Boolean(
+          data &&
+            (data.status === 'ASSIGNED' ||
+              data.status === 'UNASSIGNED' ||
+              data.status === 'pending_registration' ||
+              data.requires_registration)
+        );
+      const isDisabledTag = Boolean(data && data.status === 'deactivated');
+
+      if (isDisabledTag) {
+        setResolutionResult({
+          status: 'blocked',
+          tagId: data.sticker_id || clean,
+          title: 'Tag Blocked / Disabled',
+          message: 'This CarFrnd Tag has been deactivated and cannot be activated or used to contact an owner.',
+          allowRetryCamera: true,
+          allowRetryManual: true,
+        });
+        return;
+      }
+
+      if (isActivatedTag) {
         const tagToUse = data.sticker_id || clean;
+        if (goalToUse === 'activate') {
+          setResolutionResult({
+            status: 'blocked',
+            tagId: tagToUse,
+            title: 'Tag Already Activated',
+            message: 'This CarFrnd Tag is already active and linked to a vehicle. Use Contact Vehicle Owner instead.',
+            contactTagId: tagToUse,
+            allowRetryCamera: true,
+          });
+          return;
+        }
         setResolutionResult({
           status: 'activated',
           tagId: tagToUse,
           vehicle: data.vehicle,
-          message: 'Active Vehicle Tag Found! Opening Assistance & Contact Portal...'
+          message: 'Activated Vehicle Tag Verified! Opening Vehicle Owner Contact Portal...'
         });
         setTimeout(() => {
           if (onNavigate) onNavigate('public-scan', tagToUse);
           onClose();
-        }, 600);
-      } else if (
-        data &&
-        (data.status === 'ASSIGNED' ||
-          data.status === 'UNASSIGNED' ||
-          data.status === 'pending_registration' ||
-          data.requires_registration)
-      ) {
-        // Tag is UNREGISTERED -> Activation flow
+        }, 550);
+        return;
+      }
+
+      if (isUnactivatedTag) {
         const tagToUse = data.serialNumber || data.sticker_id || clean;
+        // Block activation via uploaded photo/screenshot even in auto-detect or complaint mode
+        if (scanSource === 'upload') {
+          setResolutionResult({
+            status: 'blocked',
+            tagId: tagToUse,
+            title: 'Unactivated Tag — Photo Upload Blocked',
+            message: 'This CarFrnd Tag has not been activated yet. Photo upload is only for contacting already activated vehicle owners. Use Live Camera Scan or Enter Tag ID to activate.',
+            allowRetryCamera: true,
+            allowRetryManual: true,
+          });
+          return;
+        }
+        if (goalToUse === 'complaint') {
+          setResolutionResult({
+            status: 'blocked',
+            tagId: tagToUse,
+            title: 'Tag Not Yet Activated',
+            message: 'This CarFrnd Tag has not been activated or linked to a vehicle yet, so there is no vehicle owner to contact.',
+            activateTagId: tagToUse,
+            allowRetryCamera: true,
+          });
+          return;
+        }
         setResolutionResult({
           status: 'unassigned',
           tagId: tagToUse,
-          message: 'New Unregistered Tag! Opening Tag Activation Form...'
+          message: 'Unactivated CarFrnd Tag Detected! Opening Tag Activation...'
         });
         setTimeout(() => {
           if (onNavigate) onNavigate('activate-tag', { tag: tagToUse });
           onClose();
-        }, 600);
-      } else if (data && data.status === 'deactivated') {
-        const tagToUse = data.sticker_id || clean;
-        setTimeout(() => {
-          if (onNavigate) onNavigate('public-scan', tagToUse);
-          onClose();
-        }, 250);
-      } else {
-        // Ambiguous / Not found -> User decision
-        setResolutionResult({
-          status: 'ambiguous',
-          tagId: clean,
-          message: 'Tag code detected. Please choose your goal below:'
-        });
+        }, 550);
+        return;
       }
+
+      // Not found / unrecognized
+      setResolutionResult({
+        status: 'blocked',
+        tagId: clean,
+        title: 'Tag Not Found',
+        message: 'Could not find a matching CarFrnd Tag for this code. Please check the Tag ID or scan the sticker again.',
+        allowRetryCamera: true,
+        allowRetryManual: true,
+      });
     } catch (netErr) {
       console.warn('Error checking tag status:', netErr);
-      // Offline fallback -> User decision
       setResolutionResult({
-        status: 'ambiguous',
+        status: 'blocked',
         tagId: clean,
-        message: 'Tag code detected. Please choose your goal below:'
+        title: 'Unable to Verify Tag',
+        message: 'Network error verifying tag status. Please check your connection and try again.',
+        allowRetryCamera: true,
+        allowRetryManual: true,
       });
     } finally {
       setResolving(false);
@@ -444,20 +489,20 @@ export default function QRScannerModal({
   };
 
   // Handle Decoded QR Text
-  const handleDecodedCode = (decodedText) => {
+  const handleDecodedCode = (decodedText, scanSource = 'camera') => {
     if (!decodedText || resolving) return;
-    resolveTag(decodedText);
+    resolveTag(decodedText, selectedGoal, scanSource);
   };
 
   // Handle Manual Code Submit
   const handleManualSubmit = (e) => {
     if (e) e.preventDefault();
     if (!manualCodeInput.trim()) {
-      setManualInputError('Please enter a Tag ID (e.g. CF-APT-0001)');
+      setManualInputError('Please enter a Tag ID (e.g. CF-WEB-0001)');
       return;
     }
     setManualInputError('');
-    resolveTag(manualCodeInput.trim());
+    resolveTag(manualCodeInput.trim(), selectedGoal, 'manual');
   };
 
   // Handle Tab Switch
@@ -532,10 +577,14 @@ export default function QRScannerModal({
           <div className="qr-modal-title-wrap">
             <div className="qr-modal-badge">
               <QrCode size={13} color="#FF2B85" />
-              <span>Universal CarFrnd Scanner</span>
+              <span>{isActivationMode ? 'Tag Activation Scanner' : 'Universal CarFrnd Scanner'}</span>
             </div>
-            <h3>Scan CarFrnd Tag</h3>
-            <p>One scan connects you to vehicle owners or activates your newly purchased tag.</p>
+            <h3>{isActivationMode ? 'Scan Tag to Activate' : 'Scan CarFrnd Tag'}</h3>
+            <p>
+              {isActivationMode
+                ? 'Use your live camera or enter the Tag ID manually to activate your new sticker.'
+                : 'Scan an activated tag to contact the owner, or scan your new tag via live camera to activate.'}
+            </p>
           </div>
 
           <button 
@@ -574,8 +623,11 @@ export default function QRScannerModal({
               <button
                 type="button"
                 className={`qr-goal-pill ${selectedGoal === 'activate' ? 'active' : ''}`}
-                onClick={() => setSelectedGoal('activate')}
-                title="Activate and register a newly purchased CarFrnd sticker"
+                onClick={() => {
+                  setSelectedGoal('activate');
+                  if (inputTab === 'upload') handleTabChange('camera');
+                }}
+                title="Activate and register a newly purchased CarFrnd sticker (live camera or Tag ID only)"
               >
                 <Sparkles size={13} />
                 <span>Activate Tag</span>
@@ -595,14 +647,16 @@ export default function QRScannerModal({
               <Camera size={15} />
               <span>Camera</span>
             </button>
-            <button 
-              type="button" 
-              className={`qr-method-tab ${inputTab === 'upload' ? 'active' : ''}`}
-              onClick={() => handleTabChange('upload')}
-            >
-              <Upload size={15} />
-              <span>Upload Photo</span>
-            </button>
+            {canUploadPhoto && (
+              <button 
+                type="button" 
+                className={`qr-method-tab ${inputTab === 'upload' ? 'active' : ''}`}
+                onClick={() => handleTabChange('upload')}
+              >
+                <Upload size={15} />
+                <span>Upload Photo</span>
+              </button>
+            )}
             <button 
               type="button" 
               className={`qr-method-tab ${inputTab === 'manual' ? 'active' : ''}`}
@@ -679,8 +733,8 @@ export default function QRScannerModal({
             </>
           )}
 
-          {/* TAB 2: Upload Photo */}
-          {inputTab === 'upload' && !resolutionResult && (
+          {/* TAB 2: Upload Photo (Only allowed for contacting an activated vehicle owner) */}
+          {canUploadPhoto && inputTab === 'upload' && !resolutionResult && (
             <div className="qr-upload-tab-pane">
               <div 
                 className={`qr-upload-dropzone ${isFileScanning ? 'scanning' : ''}`} 
@@ -699,8 +753,8 @@ export default function QRScannerModal({
                     <div className="qr-upload-icon-circle">
                       <Upload size={28} color="#FF2B85" />
                     </div>
-                    <h4>Upload QR Photo</h4>
-                    <p>Select a clear photo or screenshot containing the CarFrnd QR sticker.</p>
+                    <h4>Upload Activated QR Photo</h4>
+                    <p>For basement or low-signal parking: upload a photo/screenshot of an activated sticker to contact the vehicle owner.</p>
                     <button type="button" className="btn-browse-file" disabled={isFileScanning}>
                       {isFileScanning ? 'Scanning Image...' : 'Choose Photo'}
                     </button>
@@ -740,7 +794,7 @@ export default function QRScannerModal({
                   <input
                     type="text"
                     className="qr-manual-input"
-                    placeholder="e.g. CF-APT-0001 or f28d2..."
+                    placeholder="e.g. CF-WEB-0001 or printed code"
                     value={manualCodeInput}
                     onChange={(e) => {
                       setManualCodeInput(e.target.value);
@@ -761,7 +815,7 @@ export default function QRScannerModal({
                 )}
 
                 <div className="qr-manual-hints">
-                  <span>💡 Examples: CF-APT-0001, CF-PTB-0001, or your printed tag code</span>
+                  <span>💡 Examples: CF-WEB-0001, CF-APT-0001, CF-PTB-0001</span>
                 </div>
               </form>
             </div>
@@ -812,6 +866,84 @@ export default function QRScannerModal({
                 <div className="qr-auto-forward-bar">
                   <div className="qr-auto-forward-progress"></div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Blocked / Status Mismatch Result Banner */}
+          {resolutionResult && resolutionResult.status === 'blocked' && (
+            <div className="qr-viewport-choice">
+              <div className="qr-choice-bubble">
+                <div className="qr-detected-tag-code font-mono">{resolutionResult.tagId}</div>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
+                  <AlertTriangle size={30} color="#F59E0B" />
+                </div>
+                <h4>{resolutionResult.title || 'Action Not Allowed'}</h4>
+                <p style={{ marginBottom: 14 }}>{resolutionResult.message}</p>
+
+                <div className="qr-choice-buttons">
+                  {resolutionResult.contactTagId && (
+                    <button
+                      type="button"
+                      className="qr-btn-choice-reach"
+                      onClick={() => {
+                        if (onNavigate) onNavigate('public-scan', resolutionResult.contactTagId);
+                        onClose();
+                      }}
+                    >
+                      <ShieldAlert size={18} />
+                      <div className="qr-choice-btn-text">
+                        <span className="choice-btn-main">Contact Vehicle Owner</span>
+                        <span className="choice-btn-sub">Verify last 4 digits, notify, or call owner</span>
+                      </div>
+                    </button>
+                  )}
+                  {resolutionResult.activateTagId && (
+                    <button
+                      type="button"
+                      className="qr-btn-choice-activate"
+                      onClick={() => {
+                        if (onNavigate) onNavigate('activate-tag', { tag: resolutionResult.activateTagId });
+                        onClose();
+                      }}
+                    >
+                      <Sparkles size={18} />
+                      <div className="qr-choice-btn-text">
+                        <span className="choice-btn-main">Go to Tag Activation</span>
+                        <span className="choice-btn-sub">Use live camera or Tag ID to activate</span>
+                      </div>
+                    </button>
+                  )}
+                  {resolutionResult.allowRetryManual && (
+                    <button
+                      type="button"
+                      className="qr-btn-choice-reach"
+                      onClick={() => {
+                        setResolutionResult(null);
+                        handleTabChange('manual');
+                      }}
+                    >
+                      <Keyboard size={18} />
+                      <div className="qr-choice-btn-text">
+                        <span className="choice-btn-main">Enter Tag ID Manually</span>
+                        <span className="choice-btn-sub">Type the serial printed on your decal</span>
+                      </div>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  className="qr-btn-rescan"
+                  onClick={() => {
+                    setResolutionResult(null);
+                    setDetectedTag('');
+                    handleTabChange('camera');
+                  }}
+                >
+                  <RefreshCw size={13} />
+                  <span>{resolutionResult.allowRetryCamera ? 'Use Live Camera' : 'Scan Different Tag'}</span>
+                </button>
               </div>
             </div>
           )}

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { usePricing } from '../context/PricingContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { isValidEmail, getEmailValidationError } from '../utils/validation';
 import confetti from 'canvas-confetti';
 
 const isValidIndianPlate = (raw) => {
@@ -46,7 +47,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
     () => calculateOrderPricing(activeSector, quantity),
     [calculateOrderPricing, activeSector, quantity]
   );
-  const unitPrice = calc.unitPrice || customerPrice || 450;
+  const unitPrice = calc.unitPrice || customerPrice || 490;
   const totalPrice = calc.totalPayable;
 
   // Helper to ensure Razorpay SDK script is loaded
@@ -94,8 +95,8 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
       return;
     }
 
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErrorMessage('Please enter a valid email address for receipt & tracking.');
+    if (email.trim() && !isValidEmail(email.trim())) {
+      setErrorMessage(getEmailValidationError(email.trim()));
       return;
     }
 

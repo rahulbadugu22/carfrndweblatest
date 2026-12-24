@@ -9,19 +9,27 @@ const SAMPLE_NOTIFICATIONS = [
   'Tow Warning / No-Parking Alert — Move immediately',
 ];
 
+const DEMO_TIMESTAMPS = ['Just now', '2 min ago', '5 min ago'];
+
 export default function AppShowcaseSection({ onOpenOrderTag }) {
   const { customerPrice } = usePricing();
   const [scanStep, setScanStep] = useState(1);
   const [demoMode, setDemoMode] = useState('call'); // 'call' | 'notification'
+  const [notifCursor, setNotifCursor] = useState(3);
   const [demoNotifications, setDemoNotifications] = useState([
-    { id: 1, text: SAMPLE_NOTIFICATIONS[0], time: 'Just now' },
+    { id: 3, num: 3, text: SAMPLE_NOTIFICATIONS[0] },
+    { id: 2, num: 2, text: SAMPLE_NOTIFICATIONS[1] },
+    { id: 1, num: 1, text: SAMPLE_NOTIFICATIONS[2] },
   ]);
 
   const handleSendSampleNotification = () => {
-    setDemoNotifications((prev) => {
-      const nextMsg = SAMPLE_NOTIFICATIONS[prev.length % SAMPLE_NOTIFICATIONS.length];
-      return [{ id: Date.now(), text: nextMsg, time: 'Just now' }, ...prev.slice(0, 2)];
-    });
+    const nextIdx = notifCursor;
+    const nextNum = nextIdx + 1;
+    setNotifCursor(nextNum);
+    setDemoNotifications((prev) => [
+      { id: Date.now(), num: nextNum, text: SAMPLE_NOTIFICATIONS[nextIdx % SAMPLE_NOTIFICATIONS.length] },
+      ...prev.slice(0, 2),
+    ]);
   };
 
   // Auto-cycle through the CarFrnd Tag scanning flow
@@ -93,14 +101,14 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
               <div className="active-screen-info">
                 <h3 className="info-title">Your Car's Smart Contact Tag</h3>
                 <p className="info-desc">
-                  Stay connected about your car without sharing your personal phone number. Anyone can scan your CarFrnd Tag with their phone camera to notify you or call anonymously.
+                  Scan the CarFrnd Tag using your phone camera to contact the vehicle owner privately. Send alerts about parking issues, blocked vehicles, lights left on and other important notifications without revealing your mobile number.
                 </p>
               </div>
             ) : (
               <div className="active-screen-info">
                 <h3 className="info-title">Instant Multi-Alert &amp; Text Notifications</h3>
                 <p className="info-desc">
-                  Bystanders can send <strong>multiple parking notifications</strong> anytime without installing any app. To receive interactive <strong>in-app Text messages &amp; live Push alerts</strong> on your phone, simply install the <strong>CarFrnd App</strong>.
+                  Anyone can send <strong>multiple parking alerts</strong> without installing an app. To receive live push notifications and use interactive in-app messaging, the vehicle owner can install the <strong>CarFrnd App</strong>.
                 </p>
               </div>
             )}
@@ -109,15 +117,19 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
             <div className="carfrnd-tag-perks-list">
               <div className="perk-row">
                 <CheckCircle2 size={16} color="#059669" className="perk-icon" />
-                <span>No app download required for the person scanning</span>
+                <span>No app installation required for the person scanning the tag.</span>
               </div>
               <div className="perk-row">
                 <CheckCircle2 size={16} color="#059669" className="perk-icon" />
-                <span>Notifications can be sent multiple times cleanly (blocking, lights ON, tow alert)</span>
+                <span>
+                  {demoMode === 'notification'
+                    ? 'Send multiple alerts for parking blocks, lights left on and towing-related notifications.'
+                    : 'Send multiple alerts for parking blocks, lights left on and other vehicle-related issues.'}
+                </span>
               </div>
               <div className="perk-row">
                 <CheckCircle2 size={16} color="#059669" className="perk-icon" />
-                <span>Install CarFrnd App to get live in-app Text Chat &amp; Push Notifications</span>
+                <span>Install the CarFrnd App to receive live notifications and use interactive in-app messaging.</span>
               </div>
             </div>
 
@@ -125,7 +137,7 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
             <div className="showcase-actions-row">
               <button className="btn-primary showcase-cta-main" onClick={onOpenOrderTag}>
                 <Sparkles size={16} />
-                <span>Get Your CarFrnd Tag — ₹{customerPrice}</span>
+                <span>Buy CarFrnd Tag — ₹{customerPrice}</span>
               </button>
             </div>
           </div>
@@ -185,26 +197,29 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
                     </h4>
 
                     {demoMode === 'notification' ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left' }}>
-                        <div style={{ fontSize: '0.68rem', background: '#EFF6FF', color: '#1E40AF', border: '1px solid #BFDBFE', padding: '6px 8px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left' }}>
+                        <div style={{ fontSize: '0.66rem', background: '#EFF6FF', color: '#1E40AF', border: '1px solid #BFDBFE', padding: '5px 8px', borderRadius: 8, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
                           <MessageSquare size={12} />
                           <span>Install CarFrnd App for live in-app Text Chat</span>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                           {demoNotifications.map((n, idx) => (
                             <div
                               key={n.id}
                               style={{
                                 background: idx === 0 ? '#FFF0F6' : '#FFFFFF',
                                 border: `1px solid ${idx === 0 ? '#FFD6E8' : '#E2E8F0'}`,
-                                borderRadius: 10,
-                                padding: '7px 9px',
-                                fontSize: '0.68rem',
+                                borderRadius: 9,
+                                padding: '6px 8px',
+                                fontSize: '0.66rem',
+                                lineHeight: 1.35,
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, color: '#0F172A', marginBottom: 2 }}>
-                                <span>CarFrnd Notification #{demoNotifications.length - idx}</span>
-                                <span style={{ color: '#059669' }}>{n.time}</span>
+                                <span>CarFrnd Notification #{n.num}</span>
+                                <span style={{ color: idx === 0 ? '#059669' : '#64748B', fontWeight: 700 }}>
+                                  {DEMO_TIMESTAMPS[idx] || `${idx * 3 + 2} min ago`}
+                                </span>
                               </div>
                               <div style={{ color: '#475569' }}>{n.text}</div>
                             </div>
@@ -214,7 +229,7 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
                           type="button"
                           onClick={handleSendSampleNotification}
                           className="phone-primary-action-btn"
-                          style={{ marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer' }}
+                          style={{ marginTop: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer' }}
                         >
                           <Send size={12} /> Send Another Notification (Demo)
                         </button>
@@ -484,6 +499,7 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
         .phone-device-container {
           position: relative;
           width: 310px;
+          margin: 10px auto 26px auto;
         }
 
         .floating-bubble-top {
@@ -515,16 +531,19 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
 
         .floating-bubble-bottom {
           position: absolute;
-          bottom: 40px;
-          left: -20px;
+          bottom: -16px;
+          left: 50%;
+          transform: translateX(-50%);
+          white-space: nowrap;
           background: #0F172A;
           color: #FFFFFF;
-          padding: 8px 14px;
-          border-radius: 12px;
+          padding: 8px 16px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.16);
           display: flex;
           align-items: center;
           gap: 8px;
-          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
           z-index: 20;
           pointer-events: none;
         }
@@ -856,8 +875,9 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
             top: 20px;
           }
           .floating-bubble-bottom {
-            left: -5px;
-            bottom: 20px;
+            left: 50%;
+            bottom: -16px;
+            transform: translateX(-50%);
           }
         }
       `}</style>

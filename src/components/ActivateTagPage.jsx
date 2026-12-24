@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import confetti from 'canvas-confetti';
 import { CUSTOMER_API, PUBLIC_API } from '../config/api';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { isValidEmail, getEmailValidationError } from '../utils/validation';
 import QRScannerModal from './QRScannerModal';
 import OtpTimerBar from './OtpTimerBar';
 
@@ -37,7 +38,7 @@ const isValidIndianPlate = (raw) => {
 };
 
 export default function ActivateTagPage({ onNavigate, initialTag }) {
-  const { currentCustomer, refreshCustomer } = useCustomerAuth();
+  const { currentCustomer, isLoggedIn, openSignInModal, refreshCustomer } = useCustomerAuth();
 
   const getInitialTag = () => {
     const params = new URLSearchParams(window.location.search);
@@ -66,20 +67,28 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
   const [submitting, setSubmitting] = useState(false);
   const [activatedToken, setActivatedToken] = useState('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [scannedSuccess, setScannedSuccess] = useState(Boolean(initialTag || getInitialTag()));
+  const [scannedSuccess, setScannedSuccess] = useState(false);
+  const [scannedFromQr, setScannedFromQr] = useState(Boolean(initialTag || getInitialTag()));
+  const [tagValidation, setTagValidation] = useState('idle'); // 'idle' | 'checking' | 'valid' | 'invalid'
+  const [step1Error, setStep1Error] = useState('');
 
   useEffect(() => {
     const t = initialTag || getInitialTag();
     if (t) {
+      setStep1Error('');
+      setScannedSuccess(false);
+      setScannedFromQr(true);
       setTagId(t);
-      setScannedSuccess(true);
     }
   }, [initialTag]);
 
   const handleScanSuccess = (detectedCode) => {
     if (detectedCode) {
+      setStep1Error('');
+      setScannedSuccess(false);
+      setScannedFromQr(true);
+      setTagValidation('checking');
       setTagId(detectedCode);
-      setScannedSuccess(true);
     }
   };
 
@@ -98,13 +107,55 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       if (!isCancelled()) {
         setSectorInfo(null);
         setLinkedApartment(null);
+        setScannedSuccess(false);
+        setTagValidation('idle');
       }
       return null;
+    }
+    if (!isCancelled()) {
+      setTagValidation('checking');
+      setScannedSuccess(false);
     }
     try {
       const res = await fetch(PUBLIC_API.scanTag(cleanTag));
       const data = await res.json().catch(() => ({}));
-      if (isCancelled() || !res.ok) return null;
+      if (isCancelled()) return null;
+
+      if (!res.ok || !data || data.error) {
+        setSectorInfo(null);
+        setLinkedApartment(null);
+        setScannedSuccess(false);
+        setTagValidation('invalid');
+        setStep1Error(data?.error || `QR Tag "${cleanTag}" was not found. Please check the Tag ID and try again.`);
+        return { error: data?.error || `QR Tag "${cleanTag}" was not found.` };
+      }
+
+      if (data.status === 'deactivated') {
+        setSectorInfo(null);
+        setLinkedApartment(null);
+        setScannedSuccess(false);
+        setTagValidation('invalid');
+        setStep1Error('This QR Tag has been blocked/disabled and cannot be activated.');
+        return data;
+      }
+
+      if (data.status === 'active' || data.call_only) {
+        setSectorInfo(null);
+        setLinkedApartment(null);
+        setScannedSuccess(false);
+        setTagValidation('invalid');
+        setStep1Error(`Tag #${cleanTag.toUpperCase()} is already Active / Linked! Use Scan Tag to contact the owner.`);
+        return data;
+      }
+
+      if (!data.requires_registration) {
+        setSectorInfo(null);
+        setLinkedApartment(null);
+        setScannedSuccess(false);
+        setTagValidation('invalid');
+        setStep1Error('Invalid or ineligible Tag ID. Please verify your physical tag.');
+        return data;
+      }
 
       if (data.sector) {
         setSectorInfo(data.sector);
@@ -156,15 +207,23 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
             return next;
           });
         }
-        return data;
-      } else {
-        if (!isCancelled()) {
-          setSectorInfo(null);
-          setLinkedApartment(null);
-        }
-        return data;
+      } else if (!isCancelled()) {
+        setSectorInfo(null);
+        setLinkedApartment(null);
       }
+
+      if (!isCancelled()) {
+        setStep1Error('');
+        setTagValidation('valid');
+        setScannedSuccess(true);
+      }
+      return data;
     } catch {
+      if (!isCancelled()) {
+        setScannedSuccess(false);
+        setTagValidation('invalid');
+        setStep1Error('Unable to verify Tag ID with server. Please check your connection and try again.');
+      }
       return null;
     }
   };
@@ -172,46 +231,37 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
   // Fetch dynamic Sector form fields & pre-linked Apartment whenever Tag ID changes
   useEffect(() => {
     const cleanTag = String(tagId || '').trim();
+    setStep1Error('');
+    setScannedSuccess(false);
     if (cleanTag.length < 3) {
       setSectorInfo(null);
       setLinkedApartment(null);
+      setTagValidation('idle');
       return;
     }
+    setTagValidation('checking');
     let cancelled = false;
     const t = setTimeout(() => {
       loadTagContext(cleanTag, () => cancelled);
-    }, 100);
+    }, 150);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
   }, [tagId]);
 
-  const [step1Error, setStep1Error] = useState('');
-
   const handleStep1Submit = async (e) => {
     e.preventDefault();
     setStep1Error('');
     const clean = tagId.trim();
     if (!clean || clean.length < 3) {
-      setStep1Error('Please enter a valid Tag ID (e.g. CF-APT-0001) or scan the QR decal.');
+      setScannedSuccess(false);
+      setTagValidation('invalid');
+      setStep1Error('Please enter a valid Tag ID (e.g. CF-WEB-0001) or scan the QR decal.');
       return;
     }
     const data = await loadTagContext(clean);
-    if (!data || data.error) {
-      setStep1Error(data?.error || `QR Tag "${clean}" was not found. Please check the Tag ID and try again.`);
-      return;
-    }
-    if (data.status === 'deactivated') {
-      setStep1Error('This QR Tag has been blocked/disabled and cannot be activated.');
-      return;
-    }
-    if (data.status === 'active' || data.call_only) {
-      setStep1Error(`Tag #${clean.toUpperCase()} is already Active / Linked! Use Scan Tag to contact the owner.`);
-      return;
-    }
-    if (!data.requires_registration) {
-      setStep1Error('Invalid or ineligible Tag ID. Please verify your physical tag.');
+    if (!data || data.error || data.status === 'deactivated' || data.status === 'active' || data.call_only || !data.requires_registration) {
       return;
     }
     setStep(2);
@@ -234,7 +284,23 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       setOtpResendTimer((prev) => (prev > 0 ? prev - 1 : 0));
       setOtpValidityTimer((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
-    return () => clearInterval(interval);
+
+    let ac;
+    if (typeof window !== 'undefined' && 'OTPCredential' in window && navigator.credentials?.get) {
+      ac = new AbortController();
+      navigator.credentials
+        .get({ otp: { transport: ['sms'] }, signal: ac.signal })
+        .then((cred) => {
+          const codeDigits = String(cred?.code || '').replace(/\D/g, '').slice(0, 4);
+          if (codeDigits.length === 4) setOtp(codeDigits);
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (ac) ac.abort();
+    };
   }, [otpSent]);
 
   const sanitizeByFieldType = (type, raw) => {
@@ -319,8 +385,8 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       if (t === 'tel' && !/^\d{10}$/.test(val)) {
         return `"${f.label}" must be a valid 10-digit mobile number.`;
       }
-      if (t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-        return `Please enter a valid email address for "${f.label}".`;
+      if (t === 'email' && !isValidEmail(val)) {
+        return getEmailValidationError(val);
       }
       if (t === 'text' && !/^[A-Za-z0-9][A-Za-z0-9\s.,\/-]*$/.test(val)) {
         return `"${f.label}" allows letters and numbers only.`;
@@ -489,12 +555,34 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
           </button>
           <div className="activate-pill">
             <Sparkles size={15} color="#FF2B85" />
-            <span>Tag Self-Activation</span>
+            <span>Self-Activate Your CarFrnd Tag</span>
           </div>
         </div>
       </div>
 
       <div className="container activate-main-wrapper">
+        {!isLoggedIn ? (
+          <div className="activate-card glass-card" style={{ textAlign: 'center', padding: '42px 24px', maxWidth: 520, margin: '0 auto' }}>
+            <div className="step-icon-wrap" style={{ margin: '0 auto 14px auto' }}>
+              <Lock size={28} color="#FF2B85" />
+            </div>
+            <h2 style={{ margin: '0 0 8px 0', fontSize: '1.35rem', fontWeight: 800, color: '#0F172A' }}>
+              Sign In Required to Activate Tag
+            </h2>
+            <p style={{ margin: '0 0 20px 0', fontSize: '0.9rem', color: '#64748B', lineHeight: 1.55 }}>
+              Please sign in with your mobile number via OTP to link a CarFrnd Tag to your vehicle and manage privacy alerts.
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn-primary" onClick={openSignInModal}>
+                Sign In with Mobile OTP
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => onNavigate('home')}>
+                Back to Home
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Progress Stepper Indicator */}
         <div className="step-indicator-bar">
           <div className={`step-node ${step >= 1 ? 'active' : ''} ${step > 1 ? 'done' : ''}`}>
@@ -529,7 +617,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                 </div>
                 <h2>Enter Your CarFrnd Tag ID</h2>
                 <p>
-                  Enter the Tag ID printed under the sticker QR (e.g. <code>CF-APT-0001</code>) or scan your QR decal.
+                  Enter the Tag ID printed under the QR code (e.g. <code>CF-WEB-0001</code>) or scan your QR decal.
                 </p>
               </div>
 
@@ -546,7 +634,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                       <span>RECOMMENDED • INSTANT</span>
                     </div>
                     <h4>Scan Decal QR Code</h4>
-                    <p>Point camera at decal to auto-detect and fetch your Tag ID</p>
+                    <p>Point your camera at the QR code to automatically retrieve your Tag ID.</p>
                   </div>
                 </div>
                 <button
@@ -561,7 +649,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
               </div>
 
               <div className="tag-or-divider">
-                <span>OR ENTER TAG ID MANUALLY</span>
+                <span>OR ENTER YOUR TAG ID MANUALLY</span>
               </div>
 
               <form onSubmit={handleStep1Submit} className="activate-form">
@@ -571,27 +659,33 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   </div>
                 )}
                 <div className="form-group">
-                  <label className="activate-label">Tag ID (Printed under decal QR)</label>
+                  <label className="activate-label">CarFrnd Tag ID</label>
                   <input
                     type="text"
                     maxLength={32}
-                    className={`activate-input font-mono ${scannedSuccess ? 'input-scanned-success' : ''}`}
-                    placeholder="e.g. CF-APT-0001"
+                    className={`activate-input font-mono ${tagValidation === 'valid' && scannedSuccess ? 'input-scanned-success' : ''}`}
+                    style={tagValidation === 'invalid' ? { borderColor: '#DC2626', background: '#FEF2F2' } : undefined}
+                    placeholder="e.g. CF-WEB-0001"
                     value={tagId}
                     onChange={(e) => {
                       setStep1Error('');
-                      setTagId(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
                       setScannedSuccess(false);
+                      setScannedFromQr(false);
+                      setTagId(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''));
                     }}
                     required
                   />
 
-                  {scannedSuccess ? (
+                  {tagValidation === 'checking' ? (
+                    <span className="input-hint" style={{ color: '#64748B' }}>
+                      Verifying Tag ID availability with server...
+                    </span>
+                  ) : tagValidation === 'valid' && scannedSuccess ? (
                     <div className="scanned-success-hint">
                       <CheckCircle2 size={15} color="#059669" />
                       <span>
-                        Tag ID <strong>{tagId}</strong> auto-fetched from QR!
-                        {sectorInfo?.name ? ` Sector: ${sectorInfo.name}` : ' Proceed to vehicle details.'}
+                        Tag ID <strong>{tagId}</strong> {scannedFromQr ? 'verified from QR scan!' : 'verified & available for activation!'}
+                        {sectorInfo?.name ? ` Sector: ${sectorInfo.name}.` : ''}
                         {linkedApartment ? ` • Apartment: ${linkedApartment.name}` : ''}
                       </span>
                       <button
@@ -604,15 +698,18 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                     </div>
                   ) : (
                     <span className="input-hint">
-                      {sectorInfo?.name
-                        ? `Detected Sector: ${sectorInfo.name} (${sectorInfo.code})${linkedApartment ? ` • Apartment: ${linkedApartment.name}` : ' • Unassigned stock'}`
-                        : <>Enter the Tag ID printed under decal QR (e.g. <strong>CF-APT-0001</strong>).</>}
+                      Enter your Tag ID printed under the QR code (e.g. <strong>CF-WEB-0001</strong>).
                     </span>
                   )}
                 </div>
 
-                <button type="submit" className={`btn-primary full-w next-btn ${scannedSuccess ? 'btn-pulse-glow' : ''}`}>
-                  Continue to Vehicle Details <ArrowRight size={16} />
+                <button
+                  type="submit"
+                  disabled={tagValidation !== 'valid'}
+                  className={`btn-primary full-w next-btn ${tagValidation === 'valid' ? 'btn-pulse-glow' : ''}`}
+                  style={tagValidation !== 'valid' ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                >
+                  {tagValidation === 'checking' ? 'Verifying Tag ID...' : 'Continue to Vehicle Details'} <ArrowRight size={16} />
                 </button>
               </form>
             </div>
@@ -1066,12 +1163,25 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                     )}
                     <input
                       type="text"
+                      name="otp"
                       inputMode="numeric"
+                      pattern="[0-9]*"
+                      autoComplete="one-time-code"
                       className="activate-input text-center font-mono"
                       placeholder="• • • •"
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      maxLength={4}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const match4 = raw.match(/(?:OTP(?:\s+is)?\s*[:\-]?\s*|\b)(\d{4})\b/i);
+                        setOtp((match4 ? match4[1] : raw.replace(/\D/g, '')).slice(0, 4));
+                      }}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const pasted = e.clipboardData?.getData('text') || '';
+                        const match4 = pasted.match(/(?:OTP(?:\s+is)?\s*[:\-]?\s*|\b)(\d{4})\b/i);
+                        const code4 = (match4 ? match4[1] : pasted.replace(/\D/g, '')).slice(0, 4);
+                        if (code4) setOtp(code4);
+                      }}
                       required
                     />
                     <OtpTimerBar
@@ -1233,13 +1343,16 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
 
-      {/* QR Scanner Modal for Instant Auto-Fetch */}
+      {/* QR Scanner Modal for Instant Auto-Fetch (Activation Mode: No Photo Upload) */}
       <QRScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
+        defaultGoal="activate"
       />
 
       <style>{`

@@ -45,17 +45,20 @@ export function CustomerAuthProvider({ children }) {
     showToast(`Welcome to CarFrnd, ${customerData.name || 'Member'}!`, 'success');
   };
 
-  const logout = () => {
+  const logout = (customMessage) => {
     setCustomer(null);
     setToken(null);
     try {
       localStorage.removeItem('carfrnd_customer_data');
       localStorage.removeItem('carfrnd_customer_token');
+      localStorage.removeItem('carfrnd_last_order');
     } catch (e) {
       console.error('Failed to clear session:', e);
     }
     setIsSignOutModalOpen(false);
-    showToast('You have been safely signed out.', 'info');
+    if (customMessage !== false) {
+      showToast(typeof customMessage === 'string' ? customMessage : 'You have been safely signed out.', 'info');
+    }
   };
 
   const refreshCustomer = async () => {
@@ -70,8 +73,8 @@ export function CustomerAuthProvider({ children }) {
           setCustomer(data.customer);
           localStorage.setItem('carfrnd_customer_data', JSON.stringify(data.customer));
         }
-      } else if (res.status === 401) {
-        logout();
+      } else if (res.status === 401 || res.status === 404) {
+        logout(false);
       }
     } catch (err) {
       console.warn('Could not refresh customer profile:', err);

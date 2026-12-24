@@ -165,10 +165,10 @@ export default function OtpTimerBar({
         />
       </div>
 
-      <div style={{ fontSize: '0.72rem', color: '#64748B', lineHeight: 1.4 }}>
+      <div style={{ fontSize: '0.72rem', color: '#64748B', lineHeight: 1.45 }}>
         {reusedSameOtp
-          ? `Same OTP re-sent for your convenience (${resendCount}/${maxResends} resends used). Valid for 5 minutes.`
-          : `Valid for 5 minutes. You can resend the same OTP up to ${maxResends} times (30s gap) if SMS is delayed.`}
+          ? `Same OTP re-sent (${resendCount}/${maxResends} resends used). This OTP is valid for 5 minutes.`
+          : `This OTP is valid for 5 minutes. If you don't receive the SMS, you can request another OTP after the countdown ends. You can request up to ${maxResends} resends.`}
       </div>
     </div>
   );

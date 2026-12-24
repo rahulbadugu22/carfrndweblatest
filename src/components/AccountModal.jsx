@@ -1,11 +1,11 @@
 import { usePricing } from '../context/PricingContext';
 import React, { useState, useEffect } from 'react';
-import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2, Package, RefreshCw } from 'lucide-react';
+import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2, Package, RefreshCw, Lock } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { CUSTOMER_API } from '../config/api';
 
 export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNavigate }) {
-  const { customerPrice = 450 } = usePricing();
+  const { customerPrice = 490 } = usePricing();
   const { customer, token, isLoggedIn, openSignInModal, openSignOutModal, updateCustomerProfile, logout, showToast } = useCustomerAuth();
   const [callForwarding, setCallForwarding] = useState(customer?.call_forwarding_enabled !== false);
   const [towingAlerts, setTowingAlerts] = useState(customer?.towing_alerts_enabled !== false);
@@ -111,8 +111,8 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
       if (res.ok) {
         setConfirmDelete(false);
         onClose();
-        logout();
-        showToast('Your CarFrnd account has been permanently deleted.', 'info');
+        logout('Your CarFrnd account has been permanently deleted.');
+        if (onNavigate) onNavigate('home');
       } else {
         const d = await res.json().catch(() => ({}));
         showToast(d.error || 'Unable to delete account right now.', 'error');
@@ -131,7 +131,10 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
       <div className="account-modal-box glass-card" onClick={(e) => e.stopPropagation()}>
         <button className="account-close-btn" onClick={onClose} aria-label="Close modal">×</button>
 
-        {isLoggedIn ? (
+        {isLoggedIn ? (() => {
+          const linkedVehicles = Array.isArray(customer?.vehicles) ? customer.vehicles : [];
+          const hasLinkedTag = linkedVehicles.length > 0;
+          return (
           <div className="account-dashboard-view">
             {/* User Profile Header */}
             <div className="account-profile-header">
@@ -143,8 +146,15 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
               <div className="profile-info">
                 <div className="profile-name-row">
                   <h4>{customer?.name || 'CarFrnd Member'}</h4>
-                  <span className="account-verified-badge">
-                    <ShieldCheck size={12} /> Verified Owner
+                  <span
+                    className="account-verified-badge"
+                    style={
+                      hasLinkedTag
+                        ? undefined
+                        : { background: '#EFF6FF', color: '#1D4ED8', borderColor: '#BFDBFE' }
+                    }
+                  >
+                    <ShieldCheck size={12} /> {hasLinkedTag ? 'Verified Owner' : 'Verified Account'}
                   </span>
                 </div>
                 <div className="profile-meta-row">
@@ -162,18 +172,25 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
               </div>
             </div>
 
-            {/* Quick Stats / Registered Tags Box */}
+            {/* Your CarFrnd Tags Box */}
             <div className="account-section">
               <div className="section-title-row">
-                <span className="section-label">ACTIVE CARFRND SECURITY TAGS</span>
-                <span className="badge-active">
-                  {Array.isArray(customer?.vehicles) ? customer.vehicles.length : 0} Linked
+                <span className="section-label">YOUR CARFRND TAGS</span>
+                <span
+                  className="badge-active"
+                  style={
+                    hasLinkedTag
+                      ? undefined
+                      : { background: '#F8FAFC', color: '#475569', borderColor: '#CBD5E1' }
+                  }
+                >
+                  {hasLinkedTag ? `${linkedVehicles.length} Active & Linked` : '0 Activated • Ready to Activate'}
                 </span>
               </div>
 
-              {Array.isArray(customer?.vehicles) && customer.vehicles.length > 0 ? (
+              {hasLinkedTag ? (
                 <div className="vehicles-list-wrap">
-                  {customer.vehicles.map((v, i) => (
+                  {linkedVehicles.map((v, i) => (
                     <div key={i} className="vehicle-tag-card">
                       <div className="v-card-top">
                         <div className="v-plate-wrap">
@@ -181,7 +198,7 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                           <span className="v-number">{v.reg_number}</span>
                         </div>
                         <span className="v-status-pill">
-                          <span className="dot-green"></span> {v.tag_status || 'ACTIVE'}
+                          <span className="dot-green"></span> ACTIVE • LINKED
                         </span>
                       </div>
                       <div className="v-details-grid">
@@ -198,62 +215,87 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                   ))}
                 </div>
               ) : (
-                <div className="vehicle-tag-card">
+                <div className="vehicle-tag-card" style={{ borderStyle: 'dashed', borderColor: '#CBD5E1' }}>
                   <div className="v-card-top">
                     <div className="v-plate-wrap">
-                      <Car size={16} color="#FF2B85" />
-                      <span className="v-number">Ready to Activate</span>
+                      <Car size={16} color="#64748B" />
+                      <span className="v-number">No Tag Activated Yet</span>
                     </div>
-                    <span className="v-status-pill">
-                      <span className="dot-green"></span> PRIMARY
+                    <span
+                      className="v-status-pill"
+                      style={{ background: '#FFFBEB', color: '#B45309', border: '1px solid #FDE68A' }}
+                    >
+                      READY TO ACTIVATE
                     </span>
                   </div>
 
                   <div className="v-details-grid">
                     <div className="detail-item">
-                      <span className="detail-lbl">Linked Mobile</span>
+                      <span className="detail-lbl">Account Mobile</span>
                       <span className="detail-val highlight">{customer?.phone}</span>
                     </div>
                     <div className="detail-item">
-                      <span className="detail-lbl">Privacy Mode</span>
-                      <span className="detail-val highlight">Masked Voice Calls</span>
+                      <span className="detail-lbl">Tag Link Status</span>
+                      <span className="detail-val" style={{ color: '#475569' }}>Unlinked (Pending Activation)</span>
                     </div>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748B', lineHeight: 1.45 }}>
+                    Have a CarFrnd decal ready? Tap <strong>+ Activate Tag</strong> below to link it to your vehicle and unlock calling &amp; alert features.
                   </div>
                 </div>
               )}
 
-              {/* Persistent Privacy & Alert Controls (Always Saved in Database) */}
-              <div className="vehicle-tag-card" style={{ marginTop: 10 }}>
+              {/* Persistent Privacy & Alert Controls — operational only after tag activation */}
+              <div className="vehicle-tag-card" style={{ marginTop: 10, opacity: hasLinkedTag ? 1 : 0.72 }}>
+                {!hasLinkedTag && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      padding: '7px 10px',
+                      borderRadius: 8,
+                      background: '#FFFBEB',
+                      border: '1px solid #FDE68A',
+                      color: '#92400E',
+                      fontSize: '0.73rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Lock size={13} color="#D97706" />
+                    <span>Activate &amp; link a CarFrnd Tag to enable Masked Calling &amp; Alerts.</span>
+                  </div>
+                )}
                 <div className="tag-controls-list" style={{ paddingTop: 0 }}>
-                  <div className="control-row">
+                  <div className="control-row" style={{ opacity: hasLinkedTag ? 1 : 0.65 }}>
                     <div className="control-meta">
-                      <PhoneCall size={14} color="#059669" />
+                      <PhoneCall size={14} color={hasLinkedTag ? '#059669' : '#94A3B8'} />
                       <span>Anonymous Masked Call Forwarding</span>
                     </div>
-                    <label className="toggle-switch">
+                    <label className="toggle-switch" title={hasLinkedTag ? 'Toggle call forwarding' : 'Activate a tag first to enable'}>
                       <input
                         type="checkbox"
-                        disabled={savingPrefs}
-                        checked={callForwarding}
+                        disabled={!hasLinkedTag || savingPrefs}
+                        checked={hasLinkedTag ? callForwarding : false}
                         onChange={(e) => handleTogglePreference('call_forwarding_enabled', e.target.checked)}
                       />
-                      <span className="slider"></span>
+                      <span className="slider" style={{ cursor: hasLinkedTag ? 'pointer' : 'not-allowed' }}></span>
                     </label>
                   </div>
 
-                  <div className="control-row">
+                  <div className="control-row" style={{ opacity: hasLinkedTag ? 1 : 0.65 }}>
                     <div className="control-meta">
-                      <AlertTriangle size={14} color="#D97706" />
-                      <span>Emergency Parking & Towing Alerts</span>
+                      <AlertTriangle size={14} color={hasLinkedTag ? '#D97706' : '#94A3B8'} />
+                      <span>Emergency Parking &amp; Towing Alerts</span>
                     </div>
-                    <label className="toggle-switch">
+                    <label className="toggle-switch" title={hasLinkedTag ? 'Toggle parking & towing alerts' : 'Activate a tag first to enable'}>
                       <input
                         type="checkbox"
-                        disabled={savingPrefs}
-                        checked={towingAlerts}
+                        disabled={!hasLinkedTag || savingPrefs}
+                        checked={hasLinkedTag ? towingAlerts : false}
                         onChange={(e) => handleTogglePreference('towing_alerts_enabled', e.target.checked)}
                       />
-                      <span className="slider"></span>
+                      <span className="slider" style={{ cursor: hasLinkedTag ? 'pointer' : 'not-allowed' }}></span>
                     </label>
                   </div>
                 </div>
@@ -351,7 +393,7 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                           <div className="detail-item">
                             <span className="detail-lbl">Qty / Total Paid</span>
                             <span className="detail-val">
-                              {ord.quantity || 1} Tag(s) • ₹{ord.totalPrice || 450}
+                              {ord.quantity || 1} Tag(s) • ₹{ord.totalPrice || customerPrice}
                             </span>
                           </div>
                           {(ord.primarySerial || (ord.serialNumbers && ord.serialNumbers.length > 0)) && (
@@ -521,7 +563,8 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
               )}
             </div>
           </div>
-        ) : (
+          );
+        })() : (
           <div className="account-login-view">
             <div className="login-avatar-circle">
               <User size={32} color="#FF2B85" />

@@ -16,6 +16,7 @@ import {
 import confetti from 'canvas-confetti';
 import { CUSTOMER_API } from '../config/api';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { isValidTextOnly, isValidCity, isValidEmail, getEmailValidationError } from '../utils/validation';
 import OtpTimerBar from './OtpTimerBar';
 
 export default function SignInModal({ isOpen, onClose, onNavigate }) {
@@ -66,7 +67,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
   }, [isOpen]);
 
   useEffect(() => {
-    if (step !== 2) return undefined;
+    if (step !== 2 || !isOpen) return undefined;
     const interval = setInterval(() => {
       setTimer((prev) => {
         if (prev <= 1) {
@@ -77,8 +78,30 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       });
       setValidityTimer((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
-    return () => clearInterval(interval);
-  }, [step]);
+
+    let ac;
+    if (typeof window !== 'undefined' && 'OTPCredential' in window && navigator.credentials?.get) {
+      ac = new AbortController();
+      navigator.credentials
+        .get({ otp: { transport: ['sms'] }, signal: ac.signal })
+        .then((cred) => {
+          const codeDigits = String(cred?.code || '').replace(/\D/g, '').slice(0, 4);
+          if (codeDigits.length === 4) {
+            setOtp(codeDigits.split(''));
+            if (otpInputsRef.current[3]) otpInputsRef.current[3].focus();
+            verifyOtpCode(codeDigits);
+          }
+        })
+        .catch(() => {
+          // Safe ignore when WebOTP is cancelled or not supported by current SMS format
+        });
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (ac) ac.abort();
+    };
+  }, [step, isOpen]);
 
   if (!isOpen) return null;
 
@@ -132,23 +155,60 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
     }
   };
 
+  const extractOtpFromText = (rawText) => {
+    const str = String(rawText || '');
+    const match4 = str.match(/(?:OTP(?:\s+is)?\s*[:\-]?\s*|\b)(\d{4})\b/i);
+    if (match4 && match4[1]) return match4[1];
+    return str.replace(/\D/g, '').slice(0, 4);
+  };
+
+  const applyPastedOrAutoOtp = (index, rawText) => {
+    const digits = extractOtpFromText(rawText);
+    if (!digits) return false;
+    if (digits.length >= 4) {
+      const code4 = digits.slice(0, 4).split('');
+      setOtp(code4);
+      if (otpInputsRef.current[3]) otpInputsRef.current[3].focus();
+      verifyOtpCode(code4.join(''));
+      return true;
+    }
+    const newOtp = [...otp];
+    digits.split('').forEach((ch, offset) => {
+      if (index + offset < 4) newOtp[index + offset] = ch;
+    });
+    setOtp(newOtp);
+    const nextFocus = Math.min(index + digits.length, 3);
+    if (otpInputsRef.current[nextFocus]) otpInputsRef.current[nextFocus].focus();
+    const joined = newOtp.join('');
+    if (joined.length === 4) {
+      verifyOtpCode(joined);
+    }
+    return true;
+  };
+
+  const handleOtpPaste = (index, e) => {
+    e.preventDefault();
+    const pastedText = e.clipboardData?.getData('text') || '';
+    applyPastedOrAutoOtp(index, pastedText);
+  };
+
   const handleOtpChange = (index, value) => {
-    if (value.length > 1) {
-      const pastedDigits = value.replace(/\D/g, '').slice(0, 4).split('');
+    const digits = String(value || '').replace(/\D/g, '');
+    if (!digits) {
       const newOtp = [...otp];
-      pastedDigits.forEach((digit, i) => {
-        newOtp[i] = digit;
-      });
+      newOtp[index] = '';
       setOtp(newOtp);
-      const nextFocus = Math.min(pastedDigits.length, 3);
-      if (otpInputsRef.current[nextFocus]) otpInputsRef.current[nextFocus].focus();
-      if (pastedDigits.length === 4) {
-        verifyOtpCode(newOtp.join(''));
-      }
       return;
     }
 
-    const digit = value.replace(/\D/g, '');
+    // Handle multi-digit autofill (iOS/Android SMS keyboard suggestion or pasted code)
+    if (digits.length >= 3 || (digits.length > 1 && !otp[index])) {
+      applyPastedOrAutoOtp(digits.length >= 4 ? 0 : index, value);
+      return;
+    }
+
+    // If editing a box that already had 1 digit, keep the newly typed trailing digit
+    const digit = digits.slice(-1);
     const newOtp = [...otp];
     newOtp[index] = digit;
     setOtp(newOtp);
@@ -159,11 +219,9 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
       }
     }
 
-    if (digit && index === 3) {
-      const fullOtp = newOtp.join('');
-      if (fullOtp.length === 4) {
-        verifyOtpCode(fullOtp);
-      }
+    const fullOtp = newOtp.join('');
+    if (digit && fullOtp.length === 4 && index === 3) {
+      verifyOtpCode(fullOtp);
     }
   };
 
@@ -264,12 +322,20 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
     if (e) e.preventDefault();
     setError('');
 
-    if (!name || name.trim() === '') {
-      setError('Please enter your full name');
+    const cleanName = name.trim();
+    const cleanCity = city.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName || !isValidTextOnly(cleanName)) {
+      setError('Please enter a valid Full Name (letters only, no numbers).');
       return;
     }
-    if (!city || city.trim() === '') {
-      setError('Please enter which city you are from');
+    if (!cleanCity || !isValidCity(cleanCity)) {
+      setError('Please select or enter a valid City name (letters only).');
+      return;
+    }
+    if (cleanEmail && !isValidEmail(cleanEmail)) {
+      setError(getEmailValidationError(cleanEmail));
       return;
     }
 
@@ -281,9 +347,9 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: clean,
-          name: name.trim(),
-          city: city.trim(),
-          email: email.trim() || undefined,
+          name: cleanName,
+          city: cleanCity,
+          email: cleanEmail || undefined,
           tempToken
         })
       });
@@ -410,7 +476,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
             </div>
 
             <p className="signin-otp-hint">
-              Check your SMS for the CarFrnd verification code (template: <em>CARFRND_OTP_VERIFY</em>).
+              Check your SMS for the 4-digit CarFrnd verification code.
             </p>
 
             {devNotice && (
@@ -434,11 +500,15 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
                       key={idx}
                       ref={(el) => (otpInputsRef.current[idx] = el)}
                       type="text"
+                      name={idx === 0 ? 'otp' : undefined}
                       inputMode="numeric"
-                      maxLength={1}
+                      pattern="[0-9]*"
+                      autoComplete={idx === 0 ? 'one-time-code' : 'off'}
                       value={digit}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
+                      onPaste={(e) => handleOtpPaste(idx, e)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                      aria-label={`OTP digit ${idx + 1}`}
                       className="signin-otp-cell"
                     />
                   ))}
@@ -498,7 +568,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
               </div>
             )}
 
-            <form onSubmit={handleRegisterProfile} className="signin-form">
+            <form onSubmit={handleRegisterProfile} noValidate className="signin-form">
               {/* Full Name */}
               <div className="signin-field-group">
                 <label className="signin-field-label">
@@ -511,9 +581,8 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
                     type="text"
                     placeholder="e.g. Rahul Sharma"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => setName(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))}
                     required
-                    autoFocus
                     className="signin-input"
                   />
                 </div>
@@ -531,7 +600,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
                     type="text"
                     placeholder="e.g. Bengaluru, Hyderabad, Mumbai..."
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => setCity(e.target.value.replace(/[^A-Za-z\s.'-]/g, ''))}
                     required
                     className="signin-input"
                   />
@@ -543,7 +612,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
                     <button
                       type="button"
                       key={c}
-                      className={`city-chip ${city === c ? 'selected' : ''}`}
+                      className={`city-chip ${city.trim().toLowerCase() === c.toLowerCase() ? 'selected' : ''}`}
                       onClick={() => setCity(c)}
                     >
                       {c}
@@ -564,7 +633,7 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
                     type="email"
                     placeholder="name@example.com"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
                     className="signin-input"
                   />
                 </div>
@@ -852,19 +921,21 @@ export default function SignInModal({ isOpen, onClose, onNavigate }) {
         .city-chips-list {
           display: flex;
           flex-wrap: wrap;
-          gap: 6px;
-          margin-top: 8px;
+          gap: 8px;
+          margin-top: 10px;
+          margin-bottom: 12px;
         }
 
         .city-chip {
           background: #F1F5F9;
           border: 1px solid #E2E8F0;
           color: #475569;
-          padding: 4px 10px;
+          padding: 5px 11px;
           border-radius: 16px;
           font-size: 0.76rem;
           font-weight: 600;
           cursor: pointer;
+          touch-action: manipulation;
           transition: all 0.15s ease;
         }
 
