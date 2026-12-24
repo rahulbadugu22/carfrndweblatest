@@ -245,7 +245,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
 
           <form onSubmit={handleSearch} className="track-input-form">
             <div className="input-group-track">
-              <Search size={18} color="#94A3B8" />
+              <Search size={18} color="#94A3B8" style={{ flexShrink: 0 }} />
               <input
                 type="text"
                 placeholder="Enter Your Order ID"
@@ -253,19 +253,20 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                 onChange={(e) => setOrderInput(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn-primary btn-track-submit" disabled={searching}>
-              {searching ? 'Checking...' : 'Track Status'}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => loadMyOrders()}
-              disabled={searching}
-              title="Refresh live status from dashboard"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 14px', borderRadius: 10 }}
-            >
-              <RefreshCw size={15} /> Refresh
-            </button>
+            <div className="track-form-actions">
+              <button type="submit" className="btn-primary btn-track-submit" disabled={searching}>
+                {searching ? 'Checking...' : 'Track Status'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary btn-track-refresh"
+                onClick={() => loadMyOrders()}
+                disabled={searching}
+                title="Refresh live status from dashboard"
+              >
+                <RefreshCw size={15} /> Refresh
+              </button>
+            </div>
           </form>
         </div>
 
@@ -559,10 +560,12 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
           align-items: center;
           gap: 10px;
           background: #F8FAFC;
-          border: 1px solid #CBD5E1;
+          border: 1.5px solid #CBD5E1;
           border-radius: 10px;
-          padding: 8px 14px;
+          padding: 0 14px;
+          height: 44px;
           width: 260px;
+          min-width: 0;
         }
 
         .input-group-track input {
@@ -571,13 +574,36 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
           font-size: 0.88rem;
           outline: none;
           width: 100%;
+          min-width: 0;
           color: #0F172A;
           font-weight: 600;
         }
 
+        .track-form-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+
         .btn-track-submit {
-          padding: 10px 18px;
+          height: 44px;
+          padding: 0 18px;
           font-size: 0.88rem;
+          white-space: nowrap;
+          border-radius: 10px;
+        }
+
+        .btn-track-refresh {
+          height: 44px;
+          padding: 0 14px;
+          font-size: 0.86rem;
+          font-weight: 700;
+          border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
           white-space: nowrap;
         }
 
@@ -965,14 +991,29 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
           }
           .track-search-card {
             flex-direction: column;
-            align-items: flex-start;
+            align-items: stretch;
+            padding: 18px 16px;
+            gap: 14px;
           }
           .track-input-form {
             width: 100%;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
           }
           .input-group-track {
-            flex: 1;
-            width: auto;
+            width: 100%;
+            flex: none;
+          }
+          .track-form-actions {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            width: 100%;
+          }
+          .btn-track-submit,
+          .btn-track-refresh {
+            width: 100%;
           }
         }
       `}</style>

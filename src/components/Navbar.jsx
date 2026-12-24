@@ -11,6 +11,10 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
   const { customer, isLoggedIn, openSignInModal, openSignOutModal } = useCustomerAuth();
 
   useEffect(() => {
+    if (!isLoggedIn) setMobileMenuOpen(false);
+  }, [isLoggedIn]);
+
+  useEffect(() => {
     const handleScroll = () => {
       if (window.scrollY > 20) {
         setScrolled(true);
@@ -140,70 +144,55 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             </button>
           )}
 
-          {/* Mobile Hamburger Toggle */}
-          <button className="mobile-menu-btn" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle Menu">
-            {mobileMenuOpen ? <X size={26} color="#0F172A" /> : <Menu size={26} color="#0F172A" />}
-          </button>
+          {/* Mobile Hamburger Toggle — shown only when signed in */}
+          {isLoggedIn && (
+            <button
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle Menu"
+            >
+              {mobileMenuOpen ? <X size={24} color="#0F172A" /> : <Menu size={24} color="#0F172A" />}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
+      {/* Mobile Drawer (Signed-In Navigation & Account Hub) */}
+      {isLoggedIn && mobileMenuOpen && (
         <div className="mobile-drawer">
-          {/* Mobile Drawer Scan Feature Banner */}
-          <button 
-            className="mobile-drawer-scan-banner" 
-            onClick={() => { setMobileMenuOpen(false); if (onOpenScanner) onOpenScanner(); }}
+          <button
+            type="button"
+            className="mobile-drawer-scan-banner"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              if (onOpenAccount) onOpenAccount();
+            }}
           >
-            <div className="mobile-scan-icon-bubble">
-              <QrCode size={20} color="#FF2B85" />
+            <div className="mobile-scan-icon-bubble" style={{ fontWeight: 800, color: '#FFFFFF', background: 'linear-gradient(135deg, #FF2B85 0%, #7928CA 100%)', border: 'none' }}>
+              {getCustomerInitial()}
             </div>
             <div className="mobile-scan-banner-info">
-              <span className="mobile-scan-title">Scan CarFrnd Tag</span>
-              <span className="mobile-scan-sub">Reach Vehicle Owner • Activate Tag</span>
+              <span className="mobile-scan-title">{customer?.name || 'CarFrnd Member'}</span>
+              <span className="mobile-scan-sub">{customer?.phone} • My Account &amp; Orders</span>
             </div>
-            <span className="mobile-scan-badge">SCAN</span>
+            <span className="mobile-scan-badge">ACCOUNT</span>
           </button>
 
           <a href="/" onClick={(e) => handleLinkClick(e, 'home')}>Home</a>
           <a href="#app-showcase" onClick={(e) => handleLinkClick(e, 'home', 'app-showcase')}>How CarFrnd Tag Works</a>
-          {isLoggedIn && (
-            <>
-              <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>
-              <a href="/activate-tag" onClick={(e) => handleLinkClick(e, 'activate-tag')}>Activate Tag</a>
-            </>
-          )}
-          
-          {isLoggedIn ? (
-            <>
-              <a href="#" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); if (onOpenAccount) onOpenAccount(); }}>
-                My Account ({customer?.name || customer?.phone})
-              </a>
-              <a 
-                href="#" 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  setMobileMenuOpen(false); 
-                  openSignOutModal(); 
-                }}
-                style={{ color: '#E11D48', fontWeight: 800 }}
-              >
-                Sign Out
-              </a>
-            </>
-          ) : (
-            <a 
-              href="#" 
-              onClick={(e) => { 
-                e.preventDefault(); 
-                setMobileMenuOpen(false); 
-                openSignInModal(); 
-              }}
-              style={{ color: 'var(--magenta)', fontWeight: 800 }}
-            >
-              Sign In / Register
-            </a>
-          )}
+          <a href="/track-order" onClick={(e) => handleLinkClick(e, 'track-order')}>Track Order</a>
+          <a href="/activate-tag" onClick={(e) => handleLinkClick(e, 'activate-tag')}>Activate Tag</a>
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              openSignOutModal();
+            }}
+            style={{ color: '#E11D48', fontWeight: 800, borderBottom: 'none' }}
+          >
+            Sign Out
+          </a>
 
           <div className="mobile-drawer-actions">
             <button className="btn-primary full-w" onClick={() => { setMobileMenuOpen(false); onOpenOrderTag(); }}>
@@ -384,10 +373,10 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
         /* High-End Sign In Button */
         .btn-signin-nav {
-          background: #FFFFFF;
+          background: #FFF8FB;
           color: #0F172A;
-          border: 1.5px solid #CBD5E1;
-          padding: 7px 16px 7px 12px;
+          border: 1.5px solid rgba(255, 43, 133, 0.35);
+          padding: 7px 16px 7px 10px;
           border-radius: 12px;
           font-weight: 700;
           font-size: 0.88rem;
@@ -399,14 +388,14 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           align-items: center;
           gap: 8px;
           transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+          box-shadow: 0 2px 8px rgba(255, 43, 133, 0.08);
         }
 
         .btn-signin-icon-wrap {
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: #FFF0F6;
+          width: 24px;
+          height: 24px;
+          border-radius: 7px;
+          background: rgba(255, 43, 133, 0.14);
           color: #FF2B85;
           display: flex;
           align-items: center;
@@ -661,7 +650,7 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             text-overflow: ellipsis;
             white-space: nowrap;
           }
-          .logged-in-nav-group .btn-signout-header {
+          .logged-in-nav-group {
             display: none;
           }
           .brand-logo {

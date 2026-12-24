@@ -128,15 +128,15 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
 
   return (
     <div className="account-modal-backdrop" onClick={onClose}>
-      <div className="account-modal-box glass-card" onClick={(e) => e.stopPropagation()}>
-        <button className="account-close-btn" onClick={onClose} aria-label="Close modal">×</button>
+      <div className="account-modal-box" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="drawer-mobile-handle"><span></span></div>
 
         {isLoggedIn ? (() => {
           const linkedVehicles = Array.isArray(customer?.vehicles) ? customer.vehicles : [];
           const hasLinkedTag = linkedVehicles.length > 0;
           return (
           <div className="account-dashboard-view">
-            {/* User Profile Header */}
+            {/* Sticky User Profile Header */}
             <div className="account-profile-header">
               <div className="profile-avatar">
                 <div className="avatar-letter">
@@ -170,8 +170,11 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                   <span className="profile-email-text">{customer.email}</span>
                 )}
               </div>
+              <button className="account-close-btn" onClick={onClose} aria-label="Close drawer">×</button>
             </div>
 
+            {/* Scrollable Body */}
+            <div className="account-drawer-body">
             {/* Your CarFrnd Tags Box */}
             <div className="account-section">
               <div className="section-title-row">
@@ -305,26 +308,15 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
             {/* Live Website Orders & Delivery Status Section */}
             <div className="account-section">
               <div className="section-title-row">
-                <span className="section-label">MY TAG ORDERS &amp; LIVE TRACKING</span>
+                <span className="section-label">MY ORDERS &amp; TRACKING</span>
                 <button
                   type="button"
                   onClick={fetchMyOrders}
                   disabled={loadingOrders}
-                  style={{
-                    background: '#F8FAFC',
-                    border: '1px solid #E2E8F0',
-                    borderRadius: 8,
-                    padding: '3px 9px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    color: '#334155',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
+                  className="btn-refresh-orders"
                 >
-                  <RefreshCw size={12} /> {loadingOrders ? 'Syncing...' : 'Refresh Status'}
+                  <RefreshCw size={12} className={loadingOrders ? 'spin' : ''} />
+                  <span>{loadingOrders ? 'Syncing...' : 'Refresh'}</span>
                 </button>
               </div>
 
@@ -456,9 +448,11 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                 </div>
               )}
             </div>
+            </div>
 
-            {/* Bottom Actions */}
-            <div className="account-modal-footer" style={{ flexWrap: 'wrap' }}>
+            {/* Sticky Bottom Actions Footer */}
+            <div className="account-drawer-footer">
+            <div className="account-modal-footer">
               <button
                 className="btn-secondary btn-order-more"
                 onClick={() => {
@@ -494,12 +488,12 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                 }}
                 title="Sign Out"
               >
-                <LogOut size={15} /> Sign Out
+                <LogOut size={14} /> Sign Out
               </button>
             </div>
 
             {/* Delete Account Section */}
-            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #E2E8F0' }}>
+            <div className="account-delete-wrap">
               {!confirmDelete ? (
                 <button
                   type="button"
@@ -562,10 +556,12 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                 </div>
               )}
             </div>
+            </div>
           </div>
           );
         })() : (
           <div className="account-login-view">
+            <button className="account-close-btn" onClick={onClose} aria-label="Close drawer" style={{ position: 'absolute', top: 16, right: 16 }}>×</button>
             <div className="login-avatar-circle">
               <User size={32} color="#FF2B85" />
             </div>
@@ -595,59 +591,122 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
         .account-modal-backdrop {
           position: fixed;
           inset: 0;
-          background: rgba(15, 23, 42, 0.7);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
+          background: rgba(15, 23, 42, 0.55);
+          backdrop-filter: blur(6px);
+          -webkit-backdrop-filter: blur(6px);
           z-index: 250;
           display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 16px;
+          align-items: stretch;
+          justify-content: flex-end;
+          padding: 0;
+          animation: backdropFadeIn 0.2s ease-out;
+        }
+
+        @keyframes backdropFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes drawerSlideRight {
+          from { transform: translateX(100%); opacity: 0.9; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes drawerSlideUp {
+          from { transform: translateY(100%); opacity: 0.9; }
+          to { transform: translateY(0); opacity: 1; }
         }
 
         .account-modal-box {
           width: 100%;
-          max-width: 520px;
+          max-width: 450px;
+          height: 100dvh;
+          max-height: 100dvh;
           background: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: var(--radius-xl);
-          padding: 30px 26px;
+          border-left: 1px solid #E2E8F0;
+          border-radius: 20px 0 0 20px;
+          padding: 0;
           position: relative;
-          box-shadow: 0 25px 60px rgba(15, 23, 42, 0.25);
-          animation: modalAppear 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-          max-height: 90vh;
-          overflow-y: auto;
+          box-shadow: -16px 0 48px rgba(15, 23, 42, 0.22);
+          animation: drawerSlideRight 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+
+        .drawer-mobile-handle {
+          display: none;
         }
 
         .account-close-btn {
-          position: absolute;
-          top: 16px;
-          right: 20px;
-          background: none;
-          border: none;
-          color: #64748B;
-          font-size: 1.8rem;
+          margin-left: auto;
+          flex-shrink: 0;
+          width: 34px;
+          height: 34px;
+          border-radius: 50%;
+          background: #F1F5F9;
+          border: 1px solid #E2E8F0;
+          color: #475569;
+          font-size: 1.35rem;
           line-height: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
+          transition: all 0.15s ease;
+        }
+
+        .account-close-btn:hover {
+          background: #E2E8F0;
+          color: #0F172A;
         }
 
         .account-dashboard-view {
           display: flex;
           flex-direction: column;
-          gap: 20px;
+          height: 100%;
+          min-height: 0;
         }
 
         .account-profile-header {
           display: flex;
           align-items: center;
+          gap: 12px;
+          padding: 18px 20px 14px 20px;
+          background: #FFFFFF;
+          border-bottom: 1px solid #E2E8F0;
+          flex-shrink: 0;
+        }
+
+        .account-drawer-body {
+          flex: 1;
+          overflow-y: auto;
+          padding: 16px 20px;
+          display: flex;
+          flex-direction: column;
           gap: 16px;
-          padding-bottom: 18px;
-          border-bottom: 1px solid #F1F5F9;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        .account-drawer-footer {
+          padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px)) 20px;
+          background: #F8FAFC;
+          border-top: 1px solid #E2E8F0;
+          flex-shrink: 0;
+        }
+
+        .account-delete-wrap {
+          margin-top: 10px;
+          padding-top: 10px;
+          border-top: 1px solid #E2E8F0;
+          display: flex;
+          justify-content: center;
         }
 
         .profile-avatar {
-          width: 54px;
-          height: 54px;
+          width: 46px;
+          height: 46px;
+          flex-shrink: 0;
           border-radius: 50%;
           background: linear-gradient(135deg, #FF2B85 0%, #7928CA 100%);
           display: flex;
@@ -658,7 +717,7 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
         }
 
         .avatar-letter {
-          font-size: 1.4rem;
+          font-size: 1.2rem;
           font-weight: 800;
         }
 
@@ -666,17 +725,20 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           display: flex;
           flex-direction: column;
           gap: 3px;
+          min-width: 0;
+          flex: 1;
         }
 
         .profile-name-row {
           display: flex;
           align-items: center;
           gap: 8px;
+          flex-wrap: wrap;
         }
 
         .profile-name-row h4 {
           margin: 0;
-          font-size: 1.15rem;
+          font-size: 1.05rem;
           font-weight: 800;
           color: #0F172A;
         }
@@ -687,21 +749,23 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           gap: 4px;
           background: #ECFDF5;
           color: #059669;
-          font-size: 0.7rem;
+          font-size: 0.68rem;
           font-weight: 800;
           padding: 2px 7px;
-          border-radius: 6px;
+          border-radius: 999px;
           border: 1px solid #A7F3D0;
+          white-space: nowrap;
         }
 
         .profile-meta-row {
           display: flex;
           align-items: center;
           gap: 8px;
+          flex-wrap: wrap;
         }
 
         .profile-phone {
-          font-size: 0.86rem;
+          font-size: 0.84rem;
           font-weight: 700;
           color: #0F172A;
         }
@@ -714,13 +778,16 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           color: #475569;
           padding: 1px 7px;
           border-radius: 10px;
-          font-size: 0.72rem;
+          font-size: 0.7rem;
           font-weight: 700;
         }
 
         .profile-email-text {
-          font-size: 0.78rem;
+          font-size: 0.75rem;
           color: #64748B;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .account-section {
@@ -733,60 +800,90 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 10px;
         }
 
         .section-label {
-          font-size: 0.74rem;
+          font-size: 0.72rem;
           font-weight: 800;
           color: #64748B;
-          letter-spacing: 0.5px;
+          letter-spacing: 0.4px;
+          white-space: nowrap;
+        }
+
+        .btn-refresh-orders {
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          border-radius: 8px;
+          padding: 4px 10px;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #334155;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
 
         .badge-active {
           background: #ECFDF5;
           color: #059669;
-          font-size: 0.72rem;
+          font-size: 0.7rem;
           font-weight: 800;
-          padding: 2px 8px;
+          padding: 2px 9px;
           border-radius: 12px;
           border: 1px solid #A7F3D0;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+
+        .vehicles-list-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
         }
 
         .vehicle-tag-card {
           background: #F8FAFC;
           border: 1px solid #E2E8F0;
           border-radius: 14px;
-          padding: 16px;
+          padding: 13px 14px;
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 10px;
         }
 
         .v-card-top {
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 8px;
         }
 
         .v-plate-wrap {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 7px;
           font-weight: 800;
-          font-size: 1rem;
+          font-size: 0.94rem;
           color: #0F172A;
+          white-space: nowrap;
         }
 
         .v-status-pill {
-          display: flex;
+          display: inline-flex;
           align-items: center;
-          gap: 6px;
-          font-size: 0.72rem;
+          gap: 5px;
+          font-size: 0.68rem;
           font-weight: 800;
           color: #059669;
           background: #ECFDF5;
           padding: 3px 8px;
           border-radius: 12px;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
 
         .dot-green {
@@ -803,25 +900,27 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           background: #FFFFFF;
           border: 1px solid #E2E8F0;
           border-radius: 10px;
-          padding: 10px 14px;
+          padding: 9px 12px;
         }
 
         .detail-item {
           display: flex;
           flex-direction: column;
           gap: 2px;
+          min-width: 0;
         }
 
         .detail-lbl {
-          font-size: 0.7rem;
+          font-size: 0.68rem;
           color: #64748B;
           font-weight: 600;
         }
 
         .detail-val {
-          font-size: 0.85rem;
+          font-size: 0.82rem;
           font-weight: 700;
           color: #0F172A;
+          word-break: break-word;
         }
 
         .detail-val.highlight {
@@ -832,14 +931,15 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           display: flex;
           flex-direction: column;
           gap: 10px;
-          padding-top: 6px;
+          padding-top: 2px;
         }
 
         .control-row {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          font-size: 0.82rem;
+          gap: 10px;
+          font-size: 0.8rem;
           font-weight: 600;
           color: #334155;
         }
@@ -855,6 +955,7 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           display: inline-block;
           width: 36px;
           height: 20px;
+          flex-shrink: 0;
         }
 
         .toggle-switch input {
@@ -893,31 +994,39 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
         }
 
         .account-modal-footer {
-          display: flex;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
           gap: 8px;
-          flex-wrap: wrap;
-          padding-top: 10px;
         }
 
         .btn-order-more {
-          flex: 1;
-          padding: 9px 12px;
-          font-size: 0.84rem;
+          width: 100%;
+          padding: 9px 10px;
+          font-size: 0.8rem;
+          font-weight: 700;
           border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          white-space: nowrap;
         }
 
         .btn-logout {
+          width: 100%;
           background: #FFF1F2;
           color: #E11D48;
           border: 1px solid #FECDD3;
-          padding: 9px 16px;
+          padding: 9px 10px;
           border-radius: 10px;
           font-weight: 700;
-          font-size: 0.84rem;
+          font-size: 0.8rem;
           cursor: pointer;
-          display: flex;
+          display: inline-flex;
           align-items: center;
+          justify-content: center;
           gap: 6px;
+          white-space: nowrap;
         }
 
         .btn-logout:hover {
@@ -929,8 +1038,10 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           display: flex;
           flex-direction: column;
           align-items: center;
+          justify-content: center;
           text-align: center;
-          padding: 20px 10px;
+          padding: 40px 24px;
+          height: 100%;
         }
 
         .login-avatar-circle {
@@ -956,22 +1067,46 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           color: #64748B;
           line-height: 1.5;
           margin: 0 0 24px 0;
-          max-width: 360px;
+          max-width: 340px;
         }
 
-        .login-footer-note {
-          font-size: 0.78rem;
-          color: #94A3B8;
-          margin-top: 16px;
-        }
-
-        @media (max-width: 520px) {
-          .account-modal-box {
-            padding: 20px 16px !important;
-            border-radius: 20px !important;
+        @media (max-width: 600px) {
+          .account-modal-backdrop {
+            align-items: flex-end;
+            justify-content: center;
           }
-          .v-details-grid {
-            grid-template-columns: 1fr;
+          .account-modal-box {
+            max-width: 100%;
+            width: 100%;
+            height: 92dvh;
+            max-height: 92dvh;
+            border-left: none;
+            border-top: 1px solid #E2E8F0;
+            border-radius: 24px 24px 0 0;
+            box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.25);
+            animation: drawerSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          }
+          .drawer-mobile-handle {
+            display: flex;
+            justify-content: center;
+            padding: 8px 0 2px 0;
+            flex-shrink: 0;
+          }
+          .drawer-mobile-handle span {
+            width: 40px;
+            height: 4px;
+            border-radius: 999px;
+            background: #CBD5E1;
+          }
+          .account-profile-header {
+            padding: 10px 16px 12px 16px;
+          }
+          .account-drawer-body {
+            padding: 14px 16px;
+            gap: 14px;
+          }
+          .account-drawer-footer {
+            padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
           }
         }
       `}</style>
