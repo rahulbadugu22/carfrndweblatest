@@ -14,6 +14,7 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
           <div className="footer-brand-col">
             <a href="/" className="footer-logo" onClick={(e) => { e.preventDefault(); if (onNavigate) onNavigate('home'); else window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               <img src="/carfrndlogo.png" alt="CarFrnd Logo" className="footer-logo-img" />
+              <span className="footer-tm-symbol" aria-hidden="true">TM</span>
             </a>
             <p className="footer-brand-desc">
               Your car's smart contact tag. Helping car owners stay connected while keeping their personal phone number private.
@@ -107,6 +108,18 @@ export default function Footer({ onOpenOrderTag, onNavigate }) {
 
         .footer-logo-img:hover {
           transform: scale(1.03);
+        }
+
+        .footer-tm-symbol {
+          font-size: 0.54rem;
+          font-weight: 800;
+          color: #FF2B85;
+          letter-spacing: 0.02em;
+          align-self: flex-start;
+          margin-top: 4px;
+          margin-left: 2px;
+          line-height: 1;
+          user-select: none;
         }
 
         .footer-brand-desc {

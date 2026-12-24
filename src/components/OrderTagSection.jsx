@@ -279,7 +279,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
               </h2>
 
               <p className="order-subtitle">
-                <strong>Your car's smart contact tag.</strong> Protect your personal phone number and receive alerts about your car. Delivered to your doorstep in 3–5 business days.
+                <strong>Your car's smart contact tag.</strong> Protect your personal phone number and receive alerts about your car. Delivered to your doorstep within 3–7 business days.
               </p>
 
               {/* Tag Value Highlights */}
@@ -296,21 +296,11 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
 
                 <div className="order-feature-item">
                   <div className="feat-icon-box">
-                    <Sparkles size={20} color="#FF2B85" />
-                  </div>
-                  <div className="feat-content">
-                    <h4>CarFrnd Smart Vehicle Decal</h4>
-                    <p>Durable Automotive Decal. Premium vinyl designed for use on automotive windshield.</p>
-                  </div>
-                </div>
-
-                <div className="order-feature-item">
-                  <div className="feat-icon-box">
                     <Truck size={20} color="#FF2B85" />
                   </div>
                   <div className="feat-content">
                     <h4>Doorstep Delivery</h4>
-                    <p>Delivered to your doorstep within 3–5 business days.</p>
+                    <p>Delivered to your doorstep within 3–7 business days.</p>
                   </div>
                 </div>
               </div>
@@ -356,7 +346,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                     )}
                     <span>Total Paid: <strong>₹{latestOrder?.totalPrice ?? totalPrice}</strong></span>
                     <span>Tracking No: <code>{latestOrder?.trackingNumber || 'TRK-PENDING'}</code></span>
-                    <span>Estimated Delivery: <strong>3–5 Business Days</strong></span>
+                    <span>Estimated Delivery: <strong>3–7 Business Days</strong></span>
                   </div>
 
                   <button
@@ -616,7 +606,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   <div className="trust-footer-row">
                     <div className="t-item">
                       <Truck size={14} color="#FF2B85" />
-                      <span>3–5 Business Days Delivery</span>
+                      <span>3–7 Business Days Delivery</span>
                     </div>
                     <span className="t-sep">•</span>
                     <div className="t-item">

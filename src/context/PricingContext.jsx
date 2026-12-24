@@ -3,7 +3,7 @@ import { PUBLIC_API } from '../config/api';
 
 const DEFAULT_PRICING = {
   customerPrice: 490,
-  mrp: 799,
+  mrp: 549,
   basePrice: 25,
   gstRate: 0,
   gstEnabled: false,
@@ -16,7 +16,7 @@ export function computeOrderPricing(sector, quantity = 1, fallback = DEFAULT_PRI
   const rawPrice = Number(sector?.sticker_price ?? fallback.customerPrice ?? 490);
   const unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 100) / 100 : 490;
 
-  const rawMrp = Number(sector?.mrp ?? fallback.mrp ?? 799);
+  const rawMrp = Number(sector?.mrp ?? fallback.mrp ?? 549);
   const mrp = Number.isFinite(rawMrp) && rawMrp >= unitPrice ? Math.round(rawMrp * 100) / 100 : unitPrice;
 
   const gstEnabled =
@@ -112,7 +112,7 @@ export function PricingProvider({ children }) {
           const data = await priceRes.json();
           nextPricing = {
             customerPrice: Number(data.customer_price ?? 490),
-            mrp: Number(data.mrp ?? 799),
+            mrp: Number(data.mrp ?? 549),
             basePrice: Number(data.base_price ?? 25),
             gstRate: Number(data.gst_rate ?? 0),
             gstEnabled: Boolean(data.gst_enabled),
@@ -130,7 +130,7 @@ export function PricingProvider({ children }) {
               nextPricing = {
                 ...nextPricing,
                 customerPrice: Number(webSec.sticker_price ?? nextPricing.customerPrice ?? 490),
-                mrp: Number(webSec.mrp ?? nextPricing.mrp ?? 799),
+                mrp: Number(webSec.mrp ?? nextPricing.mrp ?? 549),
                 gstRate: Number(webSec.gst_rate ?? nextPricing.gstRate ?? 0),
                 gstEnabled: webSec.gst_enabled !== undefined ? Boolean(webSec.gst_enabled) : nextPricing.gstEnabled,
                 gstInclusive: webSec.gst_inclusive !== undefined ? Boolean(webSec.gst_inclusive) : true,

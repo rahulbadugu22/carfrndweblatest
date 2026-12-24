@@ -433,7 +433,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
               <div>
                 <h6>Need tracking assistance?</h6>
                 <p>Our support team can assist you with your CarFrnd Tag.</p>
-                <a href="mailto:support@carfrnd.com">Email support@carfrnd.com</a>
+                <a href="mailto:support@carfrnd.com">Email: support@carfrnd.com</a>
               </div>
             </div>
           </div>

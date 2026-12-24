@@ -234,7 +234,7 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
 
                   <div className="v-details-grid">
                     <div className="detail-item">
-                      <span className="detail-lbl">Account Mobile</span>
+                      <span className="detail-lbl">Registered Mobile Number</span>
                       <span className="detail-val highlight">{customer?.phone}</span>
                     </div>
                     <div className="detail-item">

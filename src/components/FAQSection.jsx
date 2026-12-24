@@ -72,7 +72,7 @@ export default function FAQSection() {
             <p>Our support team can assist you with your CarFrnd Tag.</p>
           </div>
           <a href="mailto:support@carfrnd.com" className="btn-primary">
-            Email support@carfrnd.com
+            Email: support@carfrnd.com
           </a>
         </div>
       </div>

@@ -631,7 +631,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                   <div className="scan-promo-info">
                     <div className="scan-fast-badge">
                       <Sparkles size={11} />
-                      <span>RECOMMENDED • INSTANT</span>
+                      <span>INSTANT ACTIVATION</span>
                     </div>
                     <h4>Scan Decal QR Code</h4>
                     <p>Point your camera at the QR code to automatically retrieve your Tag ID.</p>

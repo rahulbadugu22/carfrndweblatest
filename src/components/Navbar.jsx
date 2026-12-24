@@ -53,9 +53,10 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
   return (
     <header className={`navbar-header ${scrolled ? 'scrolled' : ''}`}>
       <div className="container nav-container">
-        {/* Crisp Logo */}
+        {/* Crisp Logo with TM */}
         <a href="/" className="brand-logo" onClick={(e) => handleLinkClick(e, 'home')}>
           <img src="/carfrndlogo.png" alt="CarFrnd Logo" className="brand-logo-img" />
+          <span className="brand-tm-symbol" aria-hidden="true">TM</span>
         </a>
 
         {/* Desktop Nav Links */}
@@ -259,6 +260,18 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
         .brand-logo-img:hover {
           transform: scale(1.03);
+        }
+
+        .brand-tm-symbol {
+          font-size: 0.56rem;
+          font-weight: 800;
+          color: #FF2B85;
+          letter-spacing: 0.02em;
+          align-self: flex-start;
+          margin-top: 7px;
+          margin-left: 2px;
+          line-height: 1;
+          user-select: none;
         }
 
         .desktop-nav {
@@ -676,7 +689,12 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           }
           .brand-logo-img {
             height: 21px;
-            max-width: 112px;
+            max-width: 106px;
+          }
+          .brand-tm-symbol {
+            font-size: 0.46rem;
+            margin-top: 5px;
+            margin-left: 1px;
           }
           .btn-scan-header {
             height: 32px;

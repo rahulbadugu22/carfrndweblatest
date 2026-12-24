@@ -345,7 +345,7 @@ export default function QRScannerModal({
         status: 'blocked',
         tagId: clean,
         title: 'Photo Upload Not Allowed for Activation',
-        message: 'For security, new CarFrnd Tags must be activated using Live Camera Scan or manual Tag ID entry.',
+        message: 'For security, new CarFrnd Tags must be activated using your phone camera or manual Tag ID entry.',
         allowRetryCamera: true,
         allowRetryManual: true,
       });
@@ -435,7 +435,7 @@ export default function QRScannerModal({
             status: 'blocked',
             tagId: tagToUse,
             title: 'Unactivated Tag — Photo Upload Blocked',
-            message: 'This CarFrnd Tag has not been activated yet. Photo upload is only for contacting already activated vehicle owners. Use Live Camera Scan or Enter Tag ID to activate.',
+            message: 'This CarFrnd Tag has not been activated yet. Photo upload is only for contacting already activated vehicle owners. Use your phone camera or Enter Tag ID to activate.',
             allowRetryCamera: true,
             allowRetryManual: true,
           });
@@ -582,8 +582,8 @@ export default function QRScannerModal({
             <h3>{isActivationMode ? 'Scan Tag to Activate' : 'Scan CarFrnd Tag'}</h3>
             <p>
               {isActivationMode
-                ? 'Use your live camera or enter the Tag ID manually to activate your new sticker.'
-                : 'Scan an activated tag to contact the owner, or scan your new tag via live camera to activate.'}
+                ? 'Use your phone camera or enter the Tag ID manually to activate your new sticker.'
+                : 'Scan an activated tag with your phone camera to contact the owner, or scan your new tag to activate.'}
             </p>
           </div>
 
@@ -596,45 +596,6 @@ export default function QRScannerModal({
             <X size={18} />
           </button>
         </div>
-
-        {/* Dual Goal Selector Bar (Works for Activate & Complaint) */}
-        {!onScanSuccess && !resolutionResult && (
-          <div className="qr-goal-selector-bar">
-            <span className="qr-goal-label">Goal:</span>
-            <div className="qr-goal-pills">
-              <button
-                type="button"
-                className={`qr-goal-pill ${selectedGoal === 'auto' ? 'active' : ''}`}
-                onClick={() => setSelectedGoal('auto')}
-                title="Automatically detect whether tag is already registered or needs activation"
-              >
-                <Zap size={13} />
-                <span>Auto-Detect</span>
-              </button>
-              <button
-                type="button"
-                className={`qr-goal-pill ${selectedGoal === 'complaint' ? 'active' : ''}`}
-                onClick={() => setSelectedGoal('complaint')}
-                title="Report parking issue, blocked vehicle, alert or call vehicle owner"
-              >
-                <ShieldAlert size={13} />
-                <span>Reach Owner</span>
-              </button>
-              <button
-                type="button"
-                className={`qr-goal-pill ${selectedGoal === 'activate' ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedGoal('activate');
-                  if (inputTab === 'upload') handleTabChange('camera');
-                }}
-                title="Activate and register a newly purchased CarFrnd sticker (live camera or Tag ID only)"
-              >
-                <Sparkles size={13} />
-                <span>Activate Tag</span>
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Input Method Navigation Tabs */}
         {!resolutionResult && (
@@ -910,7 +871,7 @@ export default function QRScannerModal({
                       <Sparkles size={18} />
                       <div className="qr-choice-btn-text">
                         <span className="choice-btn-main">Go to Tag Activation</span>
-                        <span className="choice-btn-sub">Use live camera or Tag ID to activate</span>
+                        <span className="choice-btn-sub">Use your phone camera or Tag ID to activate</span>
                       </div>
                     </button>
                   )}
@@ -942,7 +903,7 @@ export default function QRScannerModal({
                   }}
                 >
                   <RefreshCw size={13} />
-                  <span>{resolutionResult.allowRetryCamera ? 'Use Live Camera' : 'Scan Different Tag'}</span>
+                  <span>{resolutionResult.allowRetryCamera ? 'Use Phone Camera' : 'Scan Different Tag'}</span>
                 </button>
               </div>
             </div>
@@ -1007,7 +968,7 @@ export default function QRScannerModal({
         </div>
 
         {/* Action Controls Bar for Camera Mode */}
-        {inputTab === 'camera' && !resolutionResult && (
+        {inputTab === 'camera' && !resolutionResult && (canUploadPhoto || (torchSupported && scannerStatus === 'scanning') || (cameras.length > 1 && scannerStatus === 'scanning')) && (
           <div className="qr-controls-bar">
             {torchSupported && scannerStatus === 'scanning' && (
               <button 
@@ -1033,26 +994,30 @@ export default function QRScannerModal({
               </button>
             )}
 
-            <button 
-              type="button" 
-              className="qr-control-btn"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isFileScanning}
-              title="Upload photo of QR code"
-            >
-              <Upload size={16} />
-              <span>{isFileScanning ? 'Scanning...' : 'Upload Image'}</span>
-            </button>
+            {canUploadPhoto && (
+              <button 
+                type="button" 
+                className="qr-control-btn"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isFileScanning}
+                title="Upload photo of QR code"
+              >
+                <Upload size={16} />
+                <span>{isFileScanning ? 'Scanning...' : 'Upload Image'}</span>
+              </button>
+            )}
           </div>
         )}
 
-        <input 
-          type="file" 
-          ref={fileInputRef} 
-          onChange={handleFileSelected} 
-          accept="image/*" 
-          style={{ display: 'none' }} 
-        />
+        {canUploadPhoto && (
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            onChange={handleFileSelected} 
+            accept="image/*" 
+            style={{ display: 'none' }} 
+          />
+        )}
 
         {/* Modal Footer Info */}
         <div className="qr-modal-footer">
