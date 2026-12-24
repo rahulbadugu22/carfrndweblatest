@@ -207,7 +207,7 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
           <div className="mobile-drawer-actions">
             <button className="btn-primary full-w" onClick={() => { setMobileMenuOpen(false); onOpenOrderTag(); }}>
-              Get Your CarFrnd Tag — ₹{customerPrice}
+              Buy CarFrnd Tag — ₹{customerPrice}
             </button>
           </div>
         </div>
@@ -311,12 +311,15 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           display: flex;
           align-items: center;
           gap: 10px;
+          flex-shrink: 0;
         }
 
         .btn-nav-cta {
           padding: 9px 18px;
           font-size: 0.86rem;
           border-radius: 10px;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
 
         /* High-End Universal Scan Header Button */
@@ -328,8 +331,11 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           border-radius: 12px;
           font-weight: 700;
           font-size: 0.86rem;
+          line-height: 1;
+          white-space: nowrap;
+          flex-shrink: 0;
           cursor: pointer;
-          display: flex;
+          display: inline-flex;
           align-items: center;
           gap: 8px;
           transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -385,8 +391,11 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
           border-radius: 12px;
           font-weight: 700;
           font-size: 0.88rem;
+          line-height: 1;
+          white-space: nowrap;
+          flex-shrink: 0;
           cursor: pointer;
-          display: flex;
+          display: inline-flex;
           align-items: center;
           gap: 8px;
           transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -591,10 +600,15 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
 
         @media (max-width: 900px) {
           .navbar-header {
-            height: 68px;
+            height: 60px;
           }
           .navbar-header.scrolled {
-            height: 62px;
+            height: 56px;
+          }
+          .nav-container {
+            width: 100%;
+            padding: 0 14px;
+            gap: 8px;
           }
           .desktop-nav {
             display: none;
@@ -603,35 +617,63 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
             display: flex;
             align-items: center;
             justify-content: center;
+            width: 32px;
+            height: 34px;
+            padding: 2px;
+            flex-shrink: 0;
           }
           .btn-nav-cta {
             display: none;
           }
           .btn-scan-header {
-            padding: 6px 11px;
-            font-size: 0.8rem;
+            height: 34px;
+            padding: 0 11px 0 7px;
+            font-size: 0.78rem;
             gap: 6px;
+            border-radius: 10px;
           }
           .btn-scan-header .btn-scan-icon-wrap {
-            width: 22px;
-            height: 22px;
+            width: 20px;
+            height: 20px;
           }
           .btn-signin-nav {
-            padding: 6px 12px;
-            font-size: 0.8rem;
+            height: 34px;
+            padding: 0 11px 0 7px;
+            font-size: 0.78rem;
+            gap: 6px;
+            border-radius: 10px;
+          }
+          .btn-signin-nav .btn-signin-icon-wrap {
+            width: 20px;
+            height: 20px;
+          }
+          .btn-account-pill {
+            height: 34px;
+            padding: 0 10px 0 5px;
+            font-size: 0.78rem;
+            gap: 6px;
+            max-width: 128px;
+            white-space: nowrap;
+            overflow: hidden;
+          }
+          .nav-customer-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
           }
           .logged-in-nav-group .btn-signout-header {
             display: none;
           }
           .brand-logo {
-            height: 42px;
-            min-width: auto;
-            margin-right: 6px;
+            height: 36px;
+            min-width: 0;
+            flex-shrink: 1;
+            margin-right: 4px;
             margin-left: 0;
           }
           .brand-logo-img {
-            height: 28px;
-            max-width: 155px;
+            height: 24px;
+            max-width: 128px;
           }
           .nav-actions {
             gap: 6px;
@@ -639,26 +681,47 @@ export default function Navbar({ onOpenOrderTag, onOpenAccount, onOpenScanner, o
         }
 
         @media (max-width: 440px) {
+          .nav-container {
+            padding: 0 12px;
+            gap: 6px;
+          }
           .brand-logo-img {
-            height: 24px;
-            max-width: 132px;
+            height: 21px;
+            max-width: 112px;
           }
           .btn-scan-header {
-            padding: 5px 8px;
-            font-size: 0.75rem;
-            gap: 4px;
+            height: 32px;
+            padding: 0 9px 0 6px;
+            font-size: 0.74rem;
+            gap: 5px;
+            border-radius: 9px;
           }
           .btn-signin-nav {
-            padding: 5px 8px;
-            font-size: 0.75rem;
-            gap: 4px;
+            height: 32px;
+            padding: 0 9px 0 6px;
+            font-size: 0.74rem;
+            gap: 5px;
+            border-radius: 9px;
           }
-          .btn-signin-nav .btn-signin-label {
-            font-size: 0.75rem;
+          .btn-scan-header .btn-scan-icon-wrap,
+          .btn-signin-nav .btn-signin-icon-wrap {
+            width: 19px;
+            height: 19px;
+          }
+          .btn-signin-nav .btn-signin-label,
+          .btn-scan-header .btn-scan-label {
+            font-size: 0.74rem;
           }
           .btn-account-pill {
-            padding: 4px 8px 4px 4px;
-            font-size: 0.76rem;
+            height: 32px;
+            padding: 0 8px 0 4px;
+            font-size: 0.74rem;
+            max-width: 114px;
+          }
+          .mobile-menu-btn {
+            width: 28px;
+            height: 32px;
+            padding: 2px;
           }
         }
       `}</style>
