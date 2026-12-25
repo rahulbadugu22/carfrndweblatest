@@ -17,7 +17,8 @@ import {
   AlertCircle,
   ChevronRight,
   KeyRound,
-  ShieldQuestion
+  ShieldQuestion,
+  Clock
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PUBLIC_API } from '../config/api';
@@ -517,43 +518,45 @@ export default function PublicScanPage({ token, onNavigate }) {
 
         {/* 5. Activated Tag: Gate 2 - Unlocked Assistance Dashboard */}
         {!loading && tagData && (tagData.valid || (tagData.status === 'active' && tagData.accessible)) && isVerified && (
-          <div className="scan-active-layout">
-            {/* Vehicle Plate Unlocked Card */}
-            <div className="vehicle-plate-card glass-card">
-              <div className="plate-top-row">
-                <span className="secure-badge">
-                  <CheckCircle2 size={14} color="#10B981" />
-                  <span>{tagData.call_only ? `Sticker #${tagData.sticker_id || effectiveToken} Verified` : 'Plate Verified Near Vehicle'}</span>
-                </span>
-                <span className="live-pulse-badge">
-                  <span className="green-dot"></span> Owner Online
-                </span>
-              </div>
-
-              {/* Verified High-Contrast Indian License Plate */}
-              <div className="license-plate-display">
-                <div className="plate-ind-strip">
-                  <span className="ind-text">IND</span>
-                  <div className="ind-chakra-dot"></div>
+          <div className={`scan-active-layout ${tagData.call_only ? 'scan-simple-mode' : ''}`}>
+            {/* Vehicle Plate Unlocked Card (shown only for multi-option alert tags, omitted on clean call-only view) */}
+            {!tagData.call_only && (
+              <div className="vehicle-plate-card glass-card">
+                <div className="plate-top-row">
+                  <span className="secure-badge">
+                    <CheckCircle2 size={14} color="#10B981" />
+                    <span>Plate Verified Near Vehicle</span>
+                  </span>
+                  <span className="live-pulse-badge">
+                    <span className="green-dot"></span> Owner Online
+                  </span>
                 </div>
-                <div className="plate-number-box">
-                  {verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber || tagData.vehicle?.maskedReg || `TAG #${tagData.sticker_id || effectiveToken}`}
+
+                {/* Verified High-Contrast Indian License Plate */}
+                <div className="license-plate-display">
+                  <div className="plate-ind-strip">
+                    <span className="ind-text">IND</span>
+                    <div className="ind-chakra-dot"></div>
+                  </div>
+                  <div className="plate-number-box">
+                    {verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber || tagData.vehicle?.maskedReg || `TAG #${tagData.sticker_id || effectiveToken}`}
+                  </div>
+                </div>
+
+                <div className="vehicle-meta-info">
+                  <span className="veh-model">{verifiedVehicle?.makeModel || tagData.vehicle?.makeModel || 'CarFrnd Protected Vehicle'}</span>
+                  <span className="veh-color">• {verifiedVehicle?.color || tagData.vehicle?.color || 'Privacy Protected'}</span>
+                </div>
+
+                {/* Privacy Shield Reassurance Banner */}
+                <div className="privacy-reassurance-banner">
+                  <Lock size={15} color="#059669" />
+                  <span>
+                    <strong>100% Confidential:</strong> Your phone number and the car owner's number stay private. All notifications are routed anonymously.
+                  </span>
                 </div>
               </div>
-
-              <div className="vehicle-meta-info">
-                <span className="veh-model">{verifiedVehicle?.makeModel || tagData.vehicle?.makeModel || 'CarFrnd Protected Vehicle'}</span>
-                <span className="veh-color">• {verifiedVehicle?.color || tagData.vehicle?.color || 'Privacy Protected'}</span>
-              </div>
-
-              {/* Privacy Shield Reassurance Banner */}
-              <div className="privacy-reassurance-banner">
-                <Lock size={15} color="#059669" />
-                <span>
-                  <strong>100% Confidential:</strong> Your phone number and the car owner's number stay private. All notifications are routed anonymously.
-                </span>
-              </div>
-            </div>
+            )}
 
             {/* Action Mode Switcher (Message vs Call) */}
             {!tagData.call_only && (
@@ -707,99 +710,99 @@ export default function PublicScanPage({ token, onNavigate }) {
 
             {/* TAB 2: Masked Phone Call Flow */}
             {activeTab === 'call' && (
-              <div className="bystander-action-card glass-card">
+              <div className="bystander-action-card glass-card simple-contact-card">
                 {/* 1. IDLE / FORM STATE */}
                 {(callState === 'idle' || callState === 'initiating') && (
-                  <div>
-                    <div className="text-center">
-                      <div className="call-hero-icon">
-                        <div className="call-icon-halo">
-                          <PhoneCall size={38} color="#FF2B85" />
-                        </div>
+                  <div className="simple-contact-inner">
+                    {/* Brand Line Header */}
+                    <div className="simple-brand-row">
+                      <span className="simple-brand-line" />
+                      <div className="simple-brand-logo">
+                        <Car size={22} color="#FF2B85" strokeWidth={2.4} />
+                        <span className="simple-brand-word">CarFrnd<sup className="simple-tm">™</sup></span>
                       </div>
-                      <h3>Connect via Masked Voice Bridge</h3>
-                      <p className="call-explain-text">
-                        Speak directly with the vehicle owner without sharing your phone number or seeing theirs.
-                      </p>
+                      <span className="simple-brand-line" />
                     </div>
 
-                    {/* 3 Steps Visual */}
-                    <div className="call-steps-grid">
-                      <div className="c-step">
-                        <span className="c-num">1</span>
-                        <span>Enter Your Mobile</span>
-                      </div>
-                      <div className="c-step">
-                        <span className="c-num">2</span>
-                        <span>Answer CarFrnd Line</span>
-                      </div>
-                      <div className="c-step">
-                        <span className="c-num">3</span>
-                        <span>Talk Privately</span>
-                      </div>
-                    </div>
+                    <h2 className="simple-contact-title">Contact the Vehicle Owner</h2>
+                    <p className="simple-contact-sub">
+                      Enter your mobile number to connect privately.
+                    </p>
 
                     {/* Caller Phone Input Form */}
-                    <form onSubmit={handleInitiateCall} className="masked-call-form">
-                      <div className="input-group-custom">
-                        <label className="input-label">
-                          <span>Your Mobile Phone Number</span>
-                          <span className="required-star">*</span>
-                        </label>
-                        <div className="phone-input-wrap">
-                          <div className="country-code-pill">
-                            <span className="flag-icon">🇮🇳</span>
-                            <span className="code-text">+91</span>
-                          </div>
-                          <input 
-                            type="tel"
-                            className="text-input phone-field"
-                            placeholder="98765 43210"
-                            maxLength={10}
-                            value={callerPhone}
-                            onChange={(e) => {
-                              const val = e.target.value.replace(/\D/g, '').slice(0, 10);
-                              setCallerPhone(val);
-                              if (callError) setCallError('');
-                            }}
-                            disabled={callState === 'initiating'}
-                            autoComplete="tel"
-                          />
+                    <form onSubmit={handleInitiateCall} className="simple-call-form" noValidate>
+                      <div className="simple-phone-input-wrap">
+                        <div className="simple-country-pill">
+                          <span className="flag-icon">🇮🇳</span>
+                          <span className="code-text">+91</span>
                         </div>
-                        <p className="input-hint-small">
-                          CarFrnd's virtual line <strong>(09513886363)</strong> will dial this number first, then securely bridge you to the vehicle owner.
-                        </p>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          className="text-input simple-phone-field"
+                          placeholder="98765 43210"
+                          maxLength={14}
+                          value={
+                            callerPhone.length > 5
+                              ? `${callerPhone.slice(0, 5)} ${callerPhone.slice(5)}`
+                              : callerPhone
+                          }
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, '');
+                            const normalized = digits.length > 10 ? digits.slice(-10) : digits;
+                            setCallerPhone(normalized);
+                            if (callError) setCallError('');
+                          }}
+                          disabled={callState === 'initiating'}
+                          autoComplete="tel"
+                        />
                       </div>
 
                       {callError && (
-                        <div className="alert-error-banner" style={{ marginTop: '14px' }}>
+                        <div className="alert-error-banner" style={{ marginTop: '12px', textAlign: 'left' }}>
                           <AlertCircle size={16} />
                           <span>{callError}</span>
                         </div>
                       )}
 
-                      <button 
+                      {/* Soft Mint Privacy Shield Card */}
+                      <div className="simple-privacy-box">
+                        <div className="simple-privacy-icon">
+                          <ShieldCheck size={24} color="#15803D" />
+                        </div>
+                        <div className="simple-privacy-copy">
+                          <strong>Your number stays private</strong>
+                          <span>Neither you nor the vehicle owner will see each other's personal phone number.</span>
+                        </div>
+                      </div>
+
+                      <button
                         type="submit"
-                        className="btn-primary full-w call-cta-btn"
-                        disabled={callerPhone.length < 10 || callState === 'initiating'}
-                        style={{ marginTop: '20px' }}
+                        className="btn-primary full-w simple-connect-btn"
+                        disabled={callState === 'initiating'}
                       >
                         {callState === 'initiating' ? (
                           <>
                             <RefreshCw size={18} className="spin-slow" />
-                            <span>Connecting Telecom Bridge...</span>
+                            <span>Connecting Securely...</span>
                           </>
                         ) : (
                           <>
-                            <PhoneCall size={20} />
-                            <span>Connect Private Masked Call</span>
+                            <PhoneCall size={19} />
+                            <span>Connect Securely</span>
                           </>
                         )}
                       </button>
 
-                      <div className="call-privacy-shield-box">
-                        <Lock size={15} color="#059669" />
-                        <span><strong>100% Privacy Shield:</strong> Exotel Virtual Proxy masks both numbers. Calls automatically disconnect after <strong>90 seconds</strong>.</span>
+                      <div className="simple-duration-footer">
+                        <div className="simple-duration-head">
+                          <Clock size={16} color="#475569" />
+                          <span className="simple-duration-sep">|</span>
+                          <strong>Call duration: Up to 90 seconds</strong>
+                        </div>
+                        <p className="simple-duration-note">
+                          The call automatically disconnects after 90 seconds.
+                        </p>
                       </div>
                     </form>
                   </div>
@@ -1737,6 +1740,213 @@ export default function PublicScanPage({ token, onNavigate }) {
           gap: 10px;
         }
 
+        /* Clean Simplified Contact Card (Image 3 layout) */
+        .scan-simple-mode {
+          max-width: 440px;
+          margin: 12px auto 0;
+        }
+
+        .simple-contact-card {
+          background: #FFFFFF;
+          border: 1px solid #E2E8F0;
+          border-radius: 26px;
+          padding: 28px 24px 24px;
+          box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.12);
+        }
+
+        .simple-contact-inner {
+          text-align: center;
+        }
+
+        .simple-brand-row {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 14px;
+          margin-bottom: 18px;
+        }
+
+        .simple-brand-line {
+          flex: 1;
+          max-width: 58px;
+          height: 1.5px;
+          background: linear-gradient(90deg, transparent, #F472B6);
+        }
+
+        .simple-brand-line:last-child {
+          background: linear-gradient(90deg, #F472B6, transparent);
+        }
+
+        .simple-brand-logo {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+        }
+
+        .simple-brand-word {
+          font-size: 1.35rem;
+          font-weight: 900;
+          font-style: italic;
+          color: #0F172A;
+          letter-spacing: -0.02em;
+        }
+
+        .simple-tm {
+          font-size: 0.56rem;
+          font-style: normal;
+          font-weight: 800;
+          color: #64748B;
+          margin-left: 1px;
+        }
+
+        .simple-contact-title {
+          font-size: 1.55rem;
+          font-weight: 900;
+          color: #0F172A;
+          margin: 0 0 8px 0;
+          letter-spacing: -0.02em;
+          line-height: 1.2;
+        }
+
+        .simple-contact-sub {
+          font-size: 0.96rem;
+          color: #475569;
+          margin: 0 0 22px 0;
+          line-height: 1.4;
+        }
+
+        .simple-call-form {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .simple-phone-input-wrap {
+          display: flex;
+          align-items: center;
+          background: #FFFFFF;
+          border: 1.5px solid #CBD5E1;
+          border-radius: 14px;
+          overflow: hidden;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .simple-phone-input-wrap:focus-within {
+          border-color: #FF2B85;
+          box-shadow: 0 0 0 3px rgba(255, 43, 133, 0.14);
+        }
+
+        .simple-country-pill {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding: 13px 14px 13px 16px;
+          border-right: 1px solid #E2E8F0;
+          font-size: 1rem;
+          font-weight: 800;
+          color: #0F172A;
+          background: #FFFFFF;
+          user-select: none;
+          flex-shrink: 0;
+        }
+
+        .simple-phone-field {
+          flex: 1;
+          min-width: 0;
+          border: none;
+          background: #FFFFFF;
+          padding: 13px 16px;
+          font-size: 1.12rem;
+          font-weight: 700;
+          color: #0F172A;
+          letter-spacing: 0.04em;
+          outline: none;
+        }
+
+        .simple-phone-field::placeholder {
+          color: #94A3B8;
+          font-weight: 600;
+        }
+
+        .simple-privacy-box {
+          margin-top: 16px;
+          background: #E8F8EE;
+          border: 1px solid #C6EDD5;
+          border-radius: 14px;
+          padding: 14px 16px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          text-align: left;
+        }
+
+        .simple-privacy-icon {
+          width: 42px;
+          height: 42px;
+          border-radius: 50%;
+          background: #D1FAE5;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .simple-privacy-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+
+        .simple-privacy-copy strong {
+          font-size: 0.94rem;
+          font-weight: 800;
+          color: #14532D;
+        }
+
+        .simple-privacy-copy span {
+          font-size: 0.82rem;
+          color: #1E293B;
+          line-height: 1.38;
+        }
+
+        .simple-connect-btn {
+          margin-top: 18px;
+          padding: 15px 20px;
+          border-radius: 14px;
+          font-size: 1.06rem;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          box-shadow: 0 10px 24px rgba(255, 43, 133, 0.28);
+        }
+
+        .simple-duration-footer {
+          margin-top: 18px;
+          padding-top: 4px;
+          text-align: center;
+        }
+
+        .simple-duration-head {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          font-size: 0.92rem;
+          color: #0F172A;
+        }
+
+        .simple-duration-sep {
+          color: #CBD5E1;
+          font-weight: 400;
+        }
+
+        .simple-duration-note {
+          margin: 6px 0 0 0;
+          font-size: 0.84rem;
+          color: #475569;
+        }
+
         /* Ringing View */
         .call-ringing-view {
           padding: 10px 0;
@@ -2013,34 +2223,31 @@ export default function PublicScanPage({ token, onNavigate }) {
         }
 
         @media (max-width: 600px) {
-          .scan-page-container {
-            padding: 84px 12px 104px !important;
+          .public-scan-container {
+            padding-top: 66px;
+            padding-bottom: 92px;
           }
-          .scan-card-box {
-            padding: 20px 15px !important;
-            border-radius: 20px !important;
-          }
-          .call-steps-grid {
-            grid-template-columns: 1fr;
-            gap: 8px;
-          }
-          .c-step {
-            flex-direction: row;
-            justify-content: flex-start;
-            text-align: left;
+          .scan-main-content {
             padding: 10px 12px;
           }
-          .masked-call-form {
-            padding: 14px;
+          .simple-contact-card {
+            padding: 22px 16px 20px;
+            border-radius: 22px;
           }
-          .country-code-pill {
-            padding: 10px;
-            font-size: 0.86rem;
+          .simple-contact-title {
+            font-size: 1.38rem;
           }
-          .phone-field {
-            font-size: 0.96rem;
-            padding: 10px;
-            min-width: 0;
+          .simple-contact-sub {
+            font-size: 0.9rem;
+            margin-bottom: 18px;
+          }
+          .simple-country-pill {
+            padding: 12px 11px 12px 13px;
+            font-size: 0.94rem;
+          }
+          .simple-phone-field {
+            padding: 12px 12px;
+            font-size: 1.02rem;
           }
         }
       `}</style>
