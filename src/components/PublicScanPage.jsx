@@ -794,6 +794,66 @@ export default function PublicScanPage({ token, onNavigate }) {
                         )}
                       </button>
 
+                      {/* How the connection works guide */}
+                      <div className="simple-how-box">
+                        <div className="simple-how-left">
+                          <h4 className="simple-how-heading">How the connection works</h4>
+                          <div className="simple-how-steps">
+                            <div className="simple-how-step">
+                              <div className="simple-how-marker">
+                                <span className="simple-how-num">1</span>
+                                <span className="simple-how-dash" />
+                              </div>
+                              <div className="simple-how-text">
+                                Tap <strong>Connect Securely.</strong>
+                              </div>
+                            </div>
+                            <div className="simple-how-step">
+                              <div className="simple-how-marker">
+                                <span className="simple-how-num">2</span>
+                                <span className="simple-how-dash" />
+                              </div>
+                              <div className="simple-how-text">
+                                Answer the incoming call from <strong>CarFrnd.</strong>
+                              </div>
+                            </div>
+                            <div className="simple-how-step">
+                              <div className="simple-how-marker">
+                                <span className="simple-how-num">3</span>
+                              </div>
+                              <div className="simple-how-text">
+                                Stay on the line while <strong>CarFrnd</strong> connects you to the vehicle owner.
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="simple-how-phone-wrap" aria-hidden="true">
+                          <svg width="78" height="114" viewBox="0 0 88 124" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M62 12L66 4M72 16L79 11M75 24L83 23" stroke="#1E1B4B" strokeWidth="2.2" strokeLinecap="round" />
+                            <g transform="rotate(6 44 68)">
+                              <rect x="12" y="16" width="60" height="98" rx="13" fill="#4C1D95" />
+                              <rect x="16" y="21" width="52" height="88" rx="9.5" fill="#FFFFFF" />
+                              <rect x="33" y="24" width="18" height="3" rx="1.5" fill="#E2E8F0" />
+                              <circle cx="42" cy="43" r="11.5" fill="#22C55E" />
+                              <path
+                                d="M38.2 38.6C37.9 38.9 37.5 39.6 37.6 40.3C37.9 42.3 39.4 44.3 41.2 45.6C42.3 46.4 43.4 46.8 44.2 46.9C44.9 47 45.6 46.6 45.9 46.3L46.7 45.5C47 45.2 47 44.7 46.6 44.4L45.1 43.3C44.8 43.1 44.4 43.1 44.1 43.4L43.5 44C42.3 43.4 41.3 42.4 40.7 41.2L41.3 40.6C41.6 40.3 41.6 39.9 41.4 39.6L40.3 38.1C40 37.7 39.5 37.7 39.2 38L38.2 38.6Z"
+                                fill="#FFFFFF"
+                              />
+                              <text x="42" y="68" textAnchor="middle" fill="#0F172A" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
+                                Incoming call
+                              </text>
+                              <text x="42" y="79" textAnchor="middle" fill="#0F172A" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
+                                from
+                              </text>
+                              <text x="42" y="92" textAnchor="middle" fill="#FF2B85" fontSize="9.5" fontWeight="900" fontFamily="system-ui, sans-serif">
+                                CarFrnd
+                              </text>
+                            </g>
+                          </svg>
+                        </div>
+                      </div>
+
                       <div className="simple-duration-footer">
                         <div className="simple-duration-head">
                           <Clock size={16} color="#475569" />
@@ -1947,6 +2007,96 @@ export default function PublicScanPage({ token, onNavigate }) {
           color: #475569;
         }
 
+        .simple-how-box {
+          margin-top: 16px;
+          background: #F4F5FA;
+          border: 1px solid #E5E7F3;
+          border-radius: 16px;
+          padding: 16px 14px 14px 16px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          text-align: left;
+        }
+
+        .simple-how-left {
+          flex: 1;
+          min-width: 0;
+        }
+
+        .simple-how-heading {
+          margin: 0 0 11px 0;
+          font-size: 1rem;
+          font-weight: 900;
+          color: #0F172A;
+          letter-spacing: -0.01em;
+        }
+
+        .simple-how-steps {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .simple-how-step {
+          display: flex;
+          align-items: stretch;
+          gap: 10px;
+        }
+
+        .simple-how-marker {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          flex-shrink: 0;
+        }
+
+        .simple-how-num {
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+          background: #FF2B85;
+          color: #FFFFFF;
+          font-size: 0.74rem;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .simple-how-dash {
+          width: 0;
+          flex: 1;
+          min-height: 12px;
+          border-left: 2px dashed #F472B6;
+          margin: 3px 0;
+        }
+
+        .simple-how-text {
+          font-size: 0.82rem;
+          color: #1E293B;
+          line-height: 1.38;
+          padding-top: 2px;
+          padding-bottom: 10px;
+        }
+
+        .simple-how-step:last-child .simple-how-text {
+          padding-bottom: 0;
+        }
+
+        .simple-how-text strong {
+          color: #E11D74;
+          font-weight: 800;
+        }
+
+        .simple-how-phone-wrap {
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
         /* Ringing View */
         .call-ringing-view {
           padding: 10px 0;
@@ -2248,6 +2398,20 @@ export default function PublicScanPage({ token, onNavigate }) {
           .simple-phone-field {
             padding: 12px 12px;
             font-size: 1.02rem;
+          }
+          .simple-how-box {
+            padding: 14px 10px 12px 12px;
+            gap: 6px;
+          }
+          .simple-how-heading {
+            font-size: 0.92rem;
+          }
+          .simple-how-text {
+            font-size: 0.77rem;
+          }
+          .simple-how-phone-wrap svg {
+            width: 68px;
+            height: 100px;
           }
         }
       `}</style>
