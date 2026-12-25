@@ -116,12 +116,29 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       setTagValidation('checking');
       setScannedSuccess(false);
     }
+    const controller = new AbortController();
+    const reqTimeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(PUBLIC_API.scanTag(cleanTag));
-      const data = await res.json().catch(() => ({}));
+      const cached = window.__carfrndScanCache;
+      let resOk = true;
+      let data = null;
+      if (
+        cached &&
+        cached.tag === cleanTag.toUpperCase() &&
+        Date.now() - cached.ts < 15000 &&
+        cached.data
+      ) {
+        data = cached.data;
+        delete window.__carfrndScanCache;
+      } else {
+        const res = await fetch(PUBLIC_API.scanTag(cleanTag), { signal: controller.signal });
+        resOk = res.ok;
+        data = await res.json().catch(() => ({}));
+      }
+      clearTimeout(reqTimeout);
       if (isCancelled()) return null;
 
-      if (!res.ok || !data || data.error) {
+      if (!resOk || !data || data.error) {
         setSectorInfo(null);
         setLinkedApartment(null);
         setScannedSuccess(false);
@@ -219,12 +236,15 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
       }
       return data;
     } catch {
+      clearTimeout(reqTimeout);
       if (!isCancelled()) {
         setScannedSuccess(false);
         setTagValidation('invalid');
         setStep1Error('Unable to verify Tag ID with server. Please check your connection and try again.');
       }
       return null;
+    } finally {
+      clearTimeout(reqTimeout);
     }
   };
 
@@ -241,9 +261,10 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
     }
     setTagValidation('checking');
     let cancelled = false;
+    const delayMs = scannedFromQr || window.__carfrndScanCache?.tag === cleanTag.toUpperCase() ? 0 : 120;
     const t = setTimeout(() => {
       loadTagContext(cleanTag, () => cancelled);
-    }, 150);
+    }, delayMs);
     return () => {
       cancelled = true;
       clearTimeout(t);

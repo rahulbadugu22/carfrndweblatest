@@ -327,7 +327,19 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
             </div>
             <h3 className="status-heading">{`Order #${orderData.orderId}`}</h3>
             <p className="status-sub">
-              {`${statusRank >= 3 && orderData.trackingNumber ? `Tracking ${orderData.trackingNumber} • ` : ''}${orderData.primarySerial ? `Tag Serial: ${orderData.primarySerial} • ` : ''}Vehicle: ${orderData.vehicleNo || 'N/A'} • Amount: ₹${orderData.totalPrice}`}
+              {(() => {
+                const serialList = Array.isArray(orderData.serialNumbers) && orderData.serialNumbers.length > 0
+                  ? orderData.serialNumbers
+                  : orderData.primarySerial
+                    ? [orderData.primarySerial]
+                    : [];
+                const serialText = serialList.length > 1
+                  ? `Tag Serials: ${serialList.join(', ')} • `
+                  : serialList.length === 1
+                    ? `Tag Serial: ${serialList[0]} • `
+                    : '';
+                return `${statusRank >= 3 && orderData.trackingNumber ? `Tracking ${orderData.trackingNumber} • ` : ''}${serialText}Vehicle: ${orderData.vehicleNo || 'N/A'} • Amount: ₹${orderData.totalPrice}`;
+              })()}
             </p>
           </div>
 

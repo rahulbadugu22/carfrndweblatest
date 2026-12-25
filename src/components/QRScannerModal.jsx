@@ -159,15 +159,19 @@ export default function QRScannerModal({
 
   const scannerInstanceRef = useRef(null);
   const isStoppingRef = useRef(false);
+  const activeTabRef = useRef('camera');
+  const isOpenRef = useRef(isOpen);
+  const cameraSessionRef = useRef(0);
   const fileInputRef = useRef(null);
   const cameraContainerId = 'carfrnd-qr-camera-viewport';
   const fileContainerId = 'carfrnd-qr-file-helper-viewport';
 
-  // Safely stop live camera
+  // Safely stop live camera without blocking manual input
   const stopScanner = async () => {
+    cameraSessionRef.current += 1;
     const scanner = scannerInstanceRef.current;
     if (!scanner || isStoppingRef.current) return;
-    
+
     isStoppingRef.current = true;
     try {
       if (scanner.isScanning) {
@@ -186,8 +190,14 @@ export default function QRScannerModal({
 
   // Start live camera
   const startCamera = async (cameraIndex = 0) => {
+    const mySession = ++cameraSessionRef.current;
+    const aborted = () => !isOpenRef.current || activeTabRef.current !== 'camera' || cameraSessionRef.current !== mySession;
+
     try {
       await stopScanner();
+      cameraSessionRef.current = mySession;
+      if (aborted()) return;
+
       setScannerStatus('initializing');
       setErrorMessage('');
 
@@ -195,12 +205,15 @@ export default function QRScannerModal({
       if (!availableDevices || availableDevices.length === 0) {
         try {
           availableDevices = await Html5Qrcode.getCameras();
+          if (aborted()) return;
           setCameras(availableDevices || []);
         } catch (camErr) {
           console.warn('Could not enumerate cameras:', camErr);
+          if (aborted()) return;
         }
       }
 
+      if (aborted()) return;
       const html5QrCode = new Html5Qrcode(cameraContainerId, { verbose: false });
       scannerInstanceRef.current = html5QrCode;
 
@@ -230,6 +243,11 @@ export default function QRScannerModal({
         },
         () => {}
       );
+
+      if (aborted()) {
+        stopScanner().catch(() => {});
+        return;
+      }
 
       setScannerStatus('scanning');
 
@@ -356,26 +374,41 @@ export default function QRScannerModal({
     setResolving(true);
     setResolutionResult(null);
 
-    playSuccessBeep();
-    if (navigator.vibrate) {
-      try { navigator.vibrate([50, 40, 100]); } catch (e) {}
+    if (scanSource === 'camera') {
+      playSuccessBeep();
+      if (navigator.vibrate) {
+        try { navigator.vibrate([50, 40, 100]); } catch (e) {}
+      }
+      await Promise.race([stopScanner(), new Promise((r) => setTimeout(r, 250))]);
+    } else {
+      // Never block manual/upload submission waiting on slow camera teardown
+      stopScanner().catch(() => {});
     }
 
-    await stopScanner();
-
-    // 1. Direct callback override (e.g. from ActivateTagPage step 1)
+    // 1. Direct callback override (e.g. from ActivateTagPage step 1) - zero artificial delay
     if (onScanSuccess) {
-      setTimeout(() => {
-        onScanSuccess(clean);
-        onClose();
-      }, 450);
+      setResolving(false);
+      onScanSuccess(clean);
+      onClose();
       return;
     }
 
     // 2. Always verify live tag status so scanner clearly distinguishes Activated vs Unactivated tags
+    const controller = new AbortController();
+    const fetchTimeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(PUBLIC_API.scanTag(clean));
+      const res = await fetch(PUBLIC_API.scanTag(clean), { signal: controller.signal });
       const data = await res.json().catch(() => null);
+      clearTimeout(fetchTimeout);
+
+      // Share fresh scan response with ActivateTagPage so navigation skips duplicate fetch
+      if (data && !data.error) {
+        window.__carfrndScanCache = {
+          tag: clean.toUpperCase(),
+          ts: Date.now(),
+          data,
+        };
+      }
 
       const isActivatedTag =
         Boolean(data && ((data.valid && data.status === 'ACTIVATED') || (data.status === 'active' && data.accessible)));
@@ -460,7 +493,7 @@ export default function QRScannerModal({
         setTimeout(() => {
           if (onNavigate) onNavigate('activate-tag', { tag: tagToUse });
           onClose();
-        }, 550);
+        }, 120);
         return;
       }
 
@@ -474,16 +507,20 @@ export default function QRScannerModal({
         allowRetryManual: true,
       });
     } catch (netErr) {
+      clearTimeout(fetchTimeout);
       console.warn('Error checking tag status:', netErr);
       setResolutionResult({
         status: 'blocked',
         tagId: clean,
-        title: 'Unable to Verify Tag',
-        message: 'Network error verifying tag status. Please check your connection and try again.',
+        title: netErr?.name === 'AbortError' ? 'Verification Timed Out' : 'Unable to Verify Tag',
+        message: netErr?.name === 'AbortError'
+          ? 'The server took too long to respond. Please check your internet connection and tap Try Again.'
+          : 'Network error verifying tag status. Please check your connection and try again.',
         allowRetryCamera: true,
         allowRetryManual: true,
       });
     } finally {
+      clearTimeout(fetchTimeout);
       setResolving(false);
     }
   };
@@ -507,20 +544,23 @@ export default function QRScannerModal({
 
   // Handle Tab Switch
   const handleTabChange = (newTab) => {
+    activeTabRef.current = newTab;
     setInputTab(newTab);
     setErrorMessage('');
     setManualInputError('');
     setFileScanError('');
     if (newTab === 'camera') {
-      setTimeout(() => startCamera(currentCameraIndex), 100);
+      setTimeout(() => startCamera(currentCameraIndex), 60);
     } else {
-      stopScanner();
+      stopScanner().catch(() => {});
     }
   };
 
   // Modal Lifecycle
   useEffect(() => {
+    isOpenRef.current = isOpen;
     if (isOpen) {
+      activeTabRef.current = 'camera';
       setSelectedGoal(defaultGoal);
       setInputTab('camera');
       setDetectedTag('');
@@ -534,10 +574,10 @@ export default function QRScannerModal({
 
       const timer = setTimeout(() => {
         startCamera(0);
-      }, 150);
+      }, 100);
       return () => clearTimeout(timer);
     } else {
-      stopScanner();
+      stopScanner().catch(() => {});
     }
   }, [isOpen, defaultGoal]);
 
