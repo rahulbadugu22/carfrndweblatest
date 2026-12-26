@@ -96,15 +96,25 @@ export function PricingProvider({ children }) {
     return DEFAULT_PRICING;
   });
   const [sectors, setSectors] = useState([]);
+  const [websiteOrdersConfig, setWebsiteOrdersConfig] = useState({
+    orders_enabled: true,
+    popup_badge: 'TEMPORARILY UNAVAILABLE',
+    popup_title: 'Currently Out of Stock',
+    popup_message:
+      'Sorry! We are currently out of stock for CarFrnd Smart Tags due to high demand. Please check back soon.',
+    popup_note: 'Existing activated CarFrnd Tags continue to work normally without any interruption.',
+    cta_text: 'Got It',
+  });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchPricingAndSectors = async () => {
       try {
         setLoading(true);
-        const [priceRes, secRes] = await Promise.all([
+        const [priceRes, secRes, webOrdRes] = await Promise.all([
           fetch(PUBLIC_API.pricing || 'http://localhost:5100/api/settings/pricing', { cache: 'no-store' }).catch(() => null),
           fetch(PUBLIC_API.sectors || 'http://localhost:5100/api/public/sectors', { cache: 'no-store' }).catch(() => null),
+          fetch(PUBLIC_API.websiteOrdersSettings || 'http://localhost:5100/api/settings/website-orders', { cache: 'no-store' }).catch(() => null),
         ]);
 
         let nextPricing = pricing;
@@ -140,6 +150,14 @@ export function PricingProvider({ children }) {
           }
         }
 
+        if (webOrdRes?.ok) {
+          const wData = await webOrdRes.json().catch(() => null);
+          const s = wData?.settings || wData;
+          if (s && typeof s === 'object') {
+            setWebsiteOrdersConfig((prev) => ({ ...prev, ...s }));
+          }
+        }
+
         setPricing(nextPricing);
         try {
           localStorage.setItem('carfrnd_web_pricing', JSON.stringify(nextPricing));
@@ -163,7 +181,7 @@ export function PricingProvider({ children }) {
   );
 
   return (
-    <PricingContext.Provider value={{ ...pricing, sectors, calculateOrderPricing, loading }}>
+    <PricingContext.Provider value={{ ...pricing, sectors, websiteOrdersConfig, calculateOrderPricing, loading }}>
       {children}
     </PricingContext.Provider>
   );
@@ -175,6 +193,15 @@ export function usePricing() {
     return {
       ...DEFAULT_PRICING,
       sectors: [],
+      websiteOrdersConfig: {
+        orders_enabled: true,
+        popup_badge: 'TEMPORARILY UNAVAILABLE',
+        popup_title: 'Currently Out of Stock',
+        popup_message:
+          'Sorry! We are currently out of stock for CarFrnd Smart Tags due to high demand. Please check back soon.',
+        popup_note: 'Existing activated CarFrnd Tags continue to work normally without any interruption.',
+        cta_text: 'Got It',
+      },
       calculateOrderPricing: (sector, qty) => computeOrderPricing(sector, qty, DEFAULT_PRICING),
       loading: false,
     };

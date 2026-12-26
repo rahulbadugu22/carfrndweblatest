@@ -1,6 +1,6 @@
-import { API_BASE_URL, PAYMENT_API, RAZORPAY_KEY_ID } from '../config/api';
+import { API_BASE_URL, PAYMENT_API, PUBLIC_API, RAZORPAY_KEY_ID } from '../config/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2, FileDown } from 'lucide-react';
+import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2, FileDown, PackageX, X } from 'lucide-react';
 import { usePricing } from '../context/PricingContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { isValidEmail, getEmailValidationError } from '../utils/validation';
@@ -25,10 +25,12 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
   const [latestOrder, setLatestOrder] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [stockPopupOpen, setStockPopupOpen] = useState(false);
+  const [stockPopupData, setStockPopupData] = useState(null);
   const pendingOrderRef = useRef({ signature: '', orderData: null });
   const verifyInFlightRef = useRef(false);
 
-  const { customerPrice, sectors, calculateOrderPricing } = usePricing();
+  const { customerPrice, sectors, websiteOrdersConfig, calculateOrderPricing } = usePricing();
 
   const activeSector = React.useMemo(
     () => sectors.find((s) => s.code === 'WEB') || null,
@@ -59,6 +61,29 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+
+    // Check live dashboard toggle before starting checkout
+    let latestCfg = websiteOrdersConfig;
+    try {
+      const cfgRes = await fetch(PUBLIC_API.websiteOrdersSettings, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(4000),
+      });
+      if (cfgRes.ok) {
+        const cfgJson = await cfgRes.json().catch(() => null);
+        if (cfgJson?.settings || cfgJson) {
+          latestCfg = cfgJson.settings || cfgJson;
+        }
+      }
+    } catch {
+      // Fallback cleanly to latest cached context value
+    }
+
+    if (latestCfg?.orders_enabled === false) {
+      setStockPopupData(latestCfg);
+      setStockPopupOpen(true);
+      return;
+    }
 
     if (!isLoggedIn || !token) {
       setErrorMessage('Please sign in with your mobile number first so your order and live delivery tracking stay linked to your account.');
@@ -126,6 +151,12 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         });
 
         orderData = await createOrderRes.json().catch(() => ({}));
+        if (createOrderRes.status === 403 && orderData.code === 'WEBSITE_ORDERS_DISABLED') {
+          setStockPopupData(orderData.popup || latestCfg);
+          setStockPopupOpen(true);
+          setIsProcessing(false);
+          return;
+        }
         if (createOrderRes.status === 401) {
           openSignInModal();
           throw new Error(orderData.error || 'Please sign in with your mobile number before placing an order.');
@@ -599,7 +630,162 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         </div>
       </div>
 
+      {/* Out of Stock / Website Orders Paused Popup Modal */}
+      {stockPopupOpen && (
+        <div
+          className="stock-popup-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stock-popup-title"
+          onClick={() => setStockPopupOpen(false)}
+        >
+          <div className="stock-popup-card" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="stock-popup-close"
+              onClick={() => setStockPopupOpen(false)}
+              aria-label="Close"
+            >
+              <X size={17} />
+            </button>
+
+            <div className="stock-popup-icon">
+              <PackageX size={30} />
+            </div>
+
+            {(stockPopupData?.popup_badge || websiteOrdersConfig?.popup_badge) && (
+              <span className="stock-popup-badge">
+                {stockPopupData?.popup_badge || websiteOrdersConfig?.popup_badge || 'TEMPORARILY UNAVAILABLE'}
+              </span>
+            )}
+
+            <h3 id="stock-popup-title" className="stock-popup-title">
+              {stockPopupData?.popup_title || websiteOrdersConfig?.popup_title || 'Currently Out of Stock'}
+            </h3>
+
+            <p className="stock-popup-msg">
+              {stockPopupData?.popup_message ||
+                websiteOrdersConfig?.popup_message ||
+                'Sorry! We are currently out of stock for CarFrnd Smart Tags due to high demand. Please check back soon.'}
+            </p>
+
+            {(stockPopupData?.popup_note || websiteOrdersConfig?.popup_note) && (
+              <div className="stock-popup-note">
+                <ShieldCheck size={16} color="#059669" style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>{stockPopupData?.popup_note || websiteOrdersConfig?.popup_note}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="btn-primary full-w"
+              style={{ padding: '12px 18px', borderRadius: 12, fontWeight: 800, fontSize: '0.94rem' }}
+              onClick={() => setStockPopupOpen(false)}
+            >
+              {stockPopupData?.cta_text || websiteOrdersConfig?.cta_text || 'Got It'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <style>{`
+        .stock-popup-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(15, 23, 42, 0.58);
+          backdrop-filter: blur(6px);
+          -webkit-backdrop-filter: blur(6px);
+          z-index: 320;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 18px;
+          animation: stockFadeIn 0.18s ease-out;
+        }
+        @keyframes stockFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        .stock-popup-card {
+          width: 100%;
+          max-width: 420px;
+          background: #FFFFFF;
+          border-radius: 22px;
+          border: 1px solid #E2E8F0;
+          padding: 28px 24px 22px;
+          text-align: center;
+          position: relative;
+          box-shadow: 0 24px 55px rgba(15, 23, 42, 0.25);
+        }
+        .stock-popup-close {
+          position: absolute;
+          top: 14px;
+          right: 14px;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          border: 1px solid #E2E8F0;
+          background: #F8FAFC;
+          color: #475569;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+        }
+        .stock-popup-close:hover {
+          background: #E2E8F0;
+          color: #0F172A;
+        }
+        .stock-popup-icon {
+          width: 60px;
+          height: 60px;
+          border-radius: 18px;
+          background: #FFF1F2;
+          border: 1px solid #FECDD3;
+          color: #E11D48;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          margin-bottom: 14px;
+        }
+        .stock-popup-badge {
+          display: inline-block;
+          font-size: 0.68rem;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+          color: #BE123C;
+          background: #FFF1F2;
+          border: 1px solid #FECDD3;
+          padding: 3px 11px;
+          border-radius: 999px;
+          margin-bottom: 10px;
+        }
+        .stock-popup-title {
+          margin: 0 0 8px;
+          font-size: 1.28rem;
+          font-weight: 800;
+          color: #0F172A;
+        }
+        .stock-popup-msg {
+          margin: 0 0 14px;
+          font-size: 0.9rem;
+          color: #475569;
+          line-height: 1.55;
+        }
+        .stock-popup-note {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          text-align: left;
+          padding: 10px 12px;
+          border-radius: 12px;
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          color: #334155;
+          font-size: 0.8rem;
+          line-height: 1.45;
+          margin-bottom: 16px;
+        }
         section.order-section {
           background: #F8FAFC;
           padding-top: 14px;

@@ -32,7 +32,8 @@ export const PUBLIC_API = {
   connectMaskedCall: `${API_BASE_URL}/api/public/calls/masked-connect`,
   callStatus: (callSid) => `${API_BASE_URL}/api/public/calls/${callSid}/status`,
   notify: `${API_BASE_URL}/api/public/notify`,
-  pricing: `${API_BASE_URL}/api/settings/pricing`
+  pricing: `${API_BASE_URL}/api/settings/pricing`,
+  websiteOrdersSettings: `${API_BASE_URL}/api/settings/website-orders`
 };
 
 export const PAYMENT_API = {
