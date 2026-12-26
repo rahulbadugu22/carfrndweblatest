@@ -1106,10 +1106,10 @@ export default function PublicScanPage({ token, onNavigate }) {
       {/* Styles */}
       <style>{`
         .public-scan-container {
-          min-height: 100vh;
+          min-height: auto;
           background: #FFFFFF;
-          padding-top: 76px;
-          padding-bottom: 120px;
+          padding-top: 72px;
+          padding-bottom: 24px;
         }
 
         .scan-navbar {
@@ -1688,7 +1688,7 @@ export default function PublicScanPage({ token, onNavigate }) {
 
         /* Success View */
         .alert-success-view {
-          padding: 8px 4px 12px;
+          padding: 4px 2px 0;
         }
 
         .success-icon-badge {
@@ -1757,10 +1757,21 @@ export default function PublicScanPage({ token, onNavigate }) {
         }
 
         .alert-success-actions {
-          display: flex;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
           align-items: center;
           gap: 10px;
           width: 100%;
+          margin: 0;
+        }
+
+        .alert-success-actions .btn-secondary,
+        .alert-success-actions .btn-primary {
+          width: 100%;
+          white-space: nowrap;
+          justify-content: center;
+          padding: 11px 10px;
+          font-size: 0.86rem;
         }
 
         /* Call Tab Styles */
@@ -2839,14 +2850,14 @@ export default function PublicScanPage({ token, onNavigate }) {
 
         @media (max-width: 600px) {
           .public-scan-container {
-            padding-top: 66px;
-            padding-bottom: 132px;
+            padding-top: 62px;
+            padding-bottom: 18px;
           }
           .scan-main-content {
-            padding: 8px 14px;
+            padding: 6px 14px 4px;
           }
           .simple-contact-card {
-            padding: 2px 0 8px;
+            padding: 0;
           }
           .simple-contact-title {
             font-size: 1.38rem;
