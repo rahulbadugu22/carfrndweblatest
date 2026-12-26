@@ -278,7 +278,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
     if (!clean || clean.length < 3) {
       setScannedSuccess(false);
       setTagValidation('invalid');
-      setStep1Error('Please enter a valid Tag ID (e.g. CF-WEB-0001) or scan the QR decal.');
+      setStep1Error('Please enter a valid Tag ID (e.g. CF-WEB-000001) or scan the QR decal.');
       return;
     }
     const data = await loadTagContext(clean);
@@ -638,7 +638,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                 </div>
                 <h2>Enter Your CarFrnd Tag ID</h2>
                 <p>
-                  Enter the Tag ID printed under the QR code (e.g. <code>CF-WEB-0001</code>) or scan your QR decal.
+                  Enter the Tag ID printed under the QR code (e.g. <code>CF-WEB-000001</code>) or scan your QR decal.
                 </p>
               </div>
 
@@ -686,7 +686,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                     maxLength={32}
                     className={`activate-input font-mono ${tagValidation === 'valid' && scannedSuccess ? 'input-scanned-success' : ''}`}
                     style={tagValidation === 'invalid' ? { borderColor: '#DC2626', background: '#FEF2F2' } : undefined}
-                    placeholder="e.g. CF-WEB-0001"
+                    placeholder="e.g. CF-WEB-000001"
                     value={tagId}
                     onChange={(e) => {
                       setStep1Error('');
@@ -719,7 +719,7 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
                     </div>
                   ) : (
                     <span className="input-hint">
-                      Enter your Tag ID printed under the QR code (e.g. <strong>CF-WEB-0001</strong>).
+                      Enter your Tag ID printed under the QR code (e.g. <strong>CF-WEB-000001</strong>).
                     </span>
                   )}
                 </div>

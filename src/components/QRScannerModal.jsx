@@ -535,7 +535,7 @@ export default function QRScannerModal({
   const handleManualSubmit = (e) => {
     if (e) e.preventDefault();
     if (!manualCodeInput.trim()) {
-      setManualInputError('Please enter a Tag ID (e.g. CF-WEB-0001)');
+      setManualInputError('Please enter a Tag ID (e.g. CF-WEB-000001)');
       return;
     }
     setManualInputError('');
@@ -795,7 +795,7 @@ export default function QRScannerModal({
                   <input
                     type="text"
                     className="qr-manual-input"
-                    placeholder="e.g. CF-WEB-0001 or printed code"
+                    placeholder="e.g. CF-WEB-000001 or printed code"
                     value={manualCodeInput}
                     onChange={(e) => {
                       setManualCodeInput(e.target.value);
@@ -816,7 +816,7 @@ export default function QRScannerModal({
                 )}
 
                 <div className="qr-manual-hints">
-                  <span>💡 Examples: CF-WEB-0001, CF-APT-0001, CF-PTB-0001</span>
+                  <span>💡 Examples: CF-WEB-000001, CF-APT-000001, CF-PTB-000001</span>
                 </div>
               </form>
             </div>

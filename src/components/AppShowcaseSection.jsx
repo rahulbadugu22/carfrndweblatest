@@ -278,7 +278,7 @@ export default function AppShowcaseSection({ onOpenOrderTag }) {
                           <div className="mock-issue-detected-card">
                             <div className="mock-vtag-row">
                               <span className="vplate-bold">MH 01 AB 1234</span>
-                              <span className="vtag-id">Tag ID: CF-APT-0001</span>
+                              <span className="vtag-id">Tag ID: CF-APT-000001</span>
                             </div>
                             <div className="alert-select-box">
                               <AlertTriangle size={14} color="#FF2B85" />
