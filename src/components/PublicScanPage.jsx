@@ -36,6 +36,18 @@ const ICON_MAP = {
   MessageSquare: MessageSquare
 };
 
+function IndiaFlagIcon() {
+  return (
+    <svg width="20" height="14" viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ borderRadius: 3, flexShrink: 0, display: 'block', border: '1px solid #E2E8F0' }}>
+      <rect width="20" height="4.67" fill="#FF9933" />
+      <rect y="4.67" width="20" height="4.67" fill="#FFFFFF" />
+      <rect y="9.33" width="20" height="4.67" fill="#138808" />
+      <circle cx="10" cy="7" r="1.5" stroke="#000080" strokeWidth="0.6" fill="none" />
+      <circle cx="10" cy="7" r="0.35" fill="#000080" />
+    </svg>
+  );
+}
+
 export default function PublicScanPage({ token, onNavigate }) {
   // Extract token from prop or URL
   const effectiveToken = token || (() => {
@@ -632,7 +644,7 @@ export default function PublicScanPage({ token, onNavigate }) {
 
             {/* TAB 1: Send SMS Alert Flow */}
             {activeTab === 'message' && (
-              <div className={`bystander-action-card glass-card ${tagData.call_only ? 'simple-contact-card simple-sms-card' : ''}`}>
+              <div className={tagData.call_only ? 'simple-contact-card simple-sms-card' : 'bystander-action-card glass-card'}>
                 {tagData.call_only && (
                   <div className="simple-sms-topbar">
                     <button
@@ -730,7 +742,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                       <label className="field-label">Your Mobile Number (Optional)</label>
                       <div className="simple-phone-input-wrap">
                         <div className="simple-country-pill" style={{ padding: '10px 12px', fontSize: '0.9rem' }}>
-                          <span className="flag-icon">🇮🇳</span>
+                          <IndiaFlagIcon />
                           <span className="code-text">+91</span>
                         </div>
                         <input
@@ -822,7 +834,7 @@ export default function PublicScanPage({ token, onNavigate }) {
 
             {/* TAB 2: Masked Phone Call Flow */}
             {activeTab === 'call' && (
-              <div className="bystander-action-card glass-card simple-contact-card">
+              <div className="simple-contact-card">
                 {/* 1. IDLE / FORM STATE */}
                 {(callState === 'idle' || callState === 'initiating') && (
                   <div className="simple-contact-inner">
@@ -845,7 +857,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                     <form onSubmit={handleInitiateCall} className="simple-call-form" noValidate>
                       <div className="simple-phone-input-wrap">
                         <div className="simple-country-pill">
-                          <span className="flag-icon">🇮🇳</span>
+                          <IndiaFlagIcon />
                           <span className="code-text">+91</span>
                         </div>
                         <input
@@ -1094,9 +1106,9 @@ export default function PublicScanPage({ token, onNavigate }) {
       <style>{`
         .public-scan-container {
           min-height: 100vh;
-          background: #F8FAFC;
-          padding-top: 80px;
-          padding-bottom: 60px;
+          background: #FFFFFF;
+          padding-top: 76px;
+          padding-bottom: 120px;
         }
 
         .scan-navbar {
@@ -1877,18 +1889,18 @@ export default function PublicScanPage({ token, onNavigate }) {
           gap: 10px;
         }
 
-        /* Clean Simplified Contact Card (Image 3 layout) */
+        /* Clean Seamless Full-Canvas Contact View (no outer card clutter) */
         .scan-simple-mode {
           max-width: 440px;
-          margin: 12px auto 0;
+          margin: 2px auto 0;
         }
 
         .simple-contact-card {
-          background: #FFFFFF;
-          border: 1px solid #E2E8F0;
-          border-radius: 26px;
-          padding: 28px 24px 24px;
-          box-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.12);
+          background: transparent;
+          border: none;
+          border-radius: 0;
+          padding: 4px 2px 12px;
+          box-shadow: none;
         }
 
         .simple-contact-inner {
@@ -1900,7 +1912,7 @@ export default function PublicScanPage({ token, onNavigate }) {
           align-items: center;
           justify-content: center;
           gap: 14px;
-          margin-bottom: 18px;
+          margin-bottom: 12px;
         }
 
         .simple-brand-line {
@@ -1950,9 +1962,9 @@ export default function PublicScanPage({ token, onNavigate }) {
         }
 
         .simple-contact-sub {
-          font-size: 0.96rem;
+          font-size: 0.94rem;
           color: #475569;
-          margin: 0 0 22px 0;
+          margin: 0 0 16px 0;
           line-height: 1.4;
         }
 
@@ -2815,21 +2827,20 @@ export default function PublicScanPage({ token, onNavigate }) {
         @media (max-width: 600px) {
           .public-scan-container {
             padding-top: 66px;
-            padding-bottom: 92px;
+            padding-bottom: 132px;
           }
           .scan-main-content {
-            padding: 10px 12px;
+            padding: 8px 14px;
           }
           .simple-contact-card {
-            padding: 22px 16px 20px;
-            border-radius: 22px;
+            padding: 2px 0 8px;
           }
           .simple-contact-title {
             font-size: 1.38rem;
           }
           .simple-contact-sub {
-            font-size: 0.9rem;
-            margin-bottom: 18px;
+            font-size: 0.88rem;
+            margin-bottom: 14px;
           }
           .simple-country-pill {
             padding: 12px 11px 12px 13px;
@@ -2838,6 +2849,9 @@ export default function PublicScanPage({ token, onNavigate }) {
           .simple-phone-field {
             padding: 12px 12px;
             font-size: 1.02rem;
+          }
+          .simple-steps-4-row {
+            margin-top: 14px;
           }
           .simple-step4-circle {
             width: 38px;
@@ -2850,14 +2864,17 @@ export default function PublicScanPage({ token, onNavigate }) {
             margin-top: 12px;
           }
           .simple-limit-box {
-            padding: 11px 12px;
+            padding: 10px 12px;
             gap: 10px;
           }
+          .simple-limit-box-compact {
+            margin-top: 12px;
+          }
           .simple-limit-copy strong {
-            font-size: 0.86rem;
+            font-size: 0.84rem;
           }
           .simple-limit-copy span {
-            font-size: 0.76rem;
+            font-size: 0.74rem;
           }
         }
       `}</style>
