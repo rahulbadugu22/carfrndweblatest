@@ -536,6 +536,8 @@ export default function ActivateTagPage({ onNavigate, initialTag }) {
           ownerName: ownerName.trim() || currentCustomer?.name || '',
           city: currentCustomer?.city || '',
           email: currentCustomer?.email || '',
+          call_forwarding_enabled: callMasking,
+          towing_alerts_enabled: towingAlerts,
           sectorData,
           customerId: currentCustomer?.id
         })

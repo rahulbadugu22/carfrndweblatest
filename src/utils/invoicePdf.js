@@ -211,10 +211,6 @@ export async function downloadCarFrndInvoice(order) {
     doc.text(`Tracking ID: ${order.trackingNumber}`, rightX + 5, ry);
     ry += 4.3;
   }
-  if (order.vehicleNo) {
-    doc.text(`Vehicle Ref: ${String(order.vehicleNo).toUpperCase()}`, rightX + 5, ry);
-    ry += 4.3;
-  }
   if (order.paymentId) {
     doc.setFontSize(8);
     doc.text(`Payment ID: ${order.paymentId}`, rightX + 5, ry);

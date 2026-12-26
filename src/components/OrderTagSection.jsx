@@ -7,19 +7,9 @@ import { isValidEmail, getEmailValidationError } from '../utils/validation';
 import { downloadCarFrndInvoice } from '../utils/invoicePdf';
 import confetti from 'canvas-confetti';
 
-const isValidIndianPlate = (raw) => {
-  const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (clean.length < 6 || clean.length > 13) return false;
-  const digits = (clean.match(/\d/g) || []).length;
-  const letters = (clean.match(/[A-Z]/g) || []).length;
-  if (letters < 2 || digits < 3) return false;
-  return /^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(clean) || /^[A-Z]{2,3}[0-9]{1,2}[A-Z]{0,3}[0-9]{3,4}$/.test(clean);
-};
-
 export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
   const { customer, token, isLoggedIn, openSignInModal, refreshCustomer } = useCustomerAuth();
   const [quantity, setQuantity] = useState(1);
-  const [vehicleNo, setVehicleNo] = useState('');
   const [name, setName] = useState(() => customer?.name || '');
   const [phone, setPhone] = useState(() => customer?.phone || '');
   const [email, setEmail] = useState(() => customer?.email || '');
@@ -101,12 +91,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
       return;
     }
 
-    const cleanReg = vehicleNo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    if (!isValidIndianPlate(cleanReg)) {
-      setErrorMessage('Please enter a complete Vehicle Registration Number (e.g. MH01AB1234, KA05ME2097, or 22BH1234AA).');
-      return;
-    }
-
     setIsProcessing(true);
 
     try {
@@ -115,7 +99,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         throw new Error('Razorpay SDK failed to load. Please check your internet connection.');
       }
 
-      const payloadSignature = `${totalPrice}|${quantity}|${cleanPhone.slice(-10)}|${cleanReg}|${address.trim()}`;
+      const payloadSignature = `${totalPrice}|${quantity}|${cleanPhone.slice(-10)}|${address.trim()}`;
       let orderData =
         pendingOrderRef.current.signature === payloadSignature && pendingOrderRef.current.orderData
           ? pendingOrderRef.current.orderData
@@ -134,7 +118,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
             sectorId: activeSector?.id || null,
             sectorCode: 'WEB',
             phone: cleanPhone.slice(-10),
-            vehicleNo: cleanReg,
             quantity,
             name: name.trim(),
             email: email.trim(),
@@ -159,7 +142,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
         name: 'CarFrnd',
-        description: `${quantity}x CarFrnd Smart QR Decal (${cleanReg})`,
+        description: `${quantity}x CarFrnd Smart QR Decal`,
         order_id: orderData.orderId,
         prefill: {
           name: name.trim(),
@@ -168,7 +151,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
         },
         notes: {
           sector: 'WEB',
-          vehicleNo: cleanReg,
           quantity: quantity.toString(),
           address: address.trim()
         },
@@ -195,7 +177,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                 name: name.trim(),
                 phone: cleanPhone.slice(-10),
                 email: email.trim(),
-                vehicleNo: cleanReg,
                 quantity,
                 totalPrice,
                 address: address.trim()
@@ -316,7 +297,7 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   </div>
                   <h3>Order Confirmed! 🎉</h3>
                   <p className="success-txt">
-                    Thank you <strong>{latestOrder?.name || name}</strong>! Your order for <strong>{latestOrder?.quantity || quantity}x CarFrnd Tag</strong> for vehicle <strong>{(latestOrder?.vehicleNo || vehicleNo).toUpperCase()}</strong> has been placed successfully.
+                    Thank you <strong>{latestOrder?.name || name}</strong>! Your order for <strong>{latestOrder?.quantity || quantity}x CarFrnd Tag</strong> has been placed successfully. Scan your tag after delivery to activate and link it to your vehicle.
                   </p>
                   
                   {/* Razorpay Verified Badge */}
@@ -470,21 +451,6 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
                       disabled={isProcessing}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label>
-                      Vehicle Number <span className="req-star">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. MH01AB1234 or 22BH1234AA"
-                      value={vehicleNo}
-                      maxLength={13}
-                      onChange={(e) => setVehicleNo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 13))}
-                      disabled={isProcessing}
-                      required
                     />
                   </div>
 

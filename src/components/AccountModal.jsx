@@ -8,9 +8,7 @@ import { downloadCarFrndInvoice } from '../utils/invoicePdf';
 export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNavigate }) {
   const { customerPrice = 490 } = usePricing();
   const { customer, token, isLoggedIn, openSignInModal, openSignOutModal, updateCustomerProfile, logout, showToast } = useCustomerAuth();
-  const [callForwarding, setCallForwarding] = useState(customer?.call_forwarding_enabled !== false);
-  const [towingAlerts, setTowingAlerts] = useState(customer?.towing_alerts_enabled !== false);
-  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [savingTagKey, setSavingTagKey] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [myOrders, setMyOrders] = useState(() => (Array.isArray(customer?.orders) ? customer.orders : []));
@@ -37,12 +35,8 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
   };
 
   useEffect(() => {
-    if (customer) {
-      setCallForwarding(customer.call_forwarding_enabled !== false);
-      setTowingAlerts(customer.towing_alerts_enabled !== false);
-      if (Array.isArray(customer.orders)) {
-        setMyOrders(customer.orders);
-      }
+    if (customer && Array.isArray(customer.orders)) {
+      setMyOrders(customer.orders);
     }
     if (isOpen && isLoggedIn && token) {
       fetchMyOrders();
@@ -68,19 +62,26 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
     return { bg: '#FFF0F6', color: '#BE185D', border: '#FBCFE8', label: status || 'Confirmed' };
   };
 
-  const handleTogglePreference = async (field, nextVal) => {
-    const nextFwd = field === 'call_forwarding_enabled' ? nextVal : callForwarding;
-    const nextTow = field === 'towing_alerts_enabled' ? nextVal : towingAlerts;
-    setCallForwarding(nextFwd);
-    setTowingAlerts(nextTow);
-    updateCustomerProfile({
-      call_forwarding_enabled: nextFwd,
-      towing_alerts_enabled: nextTow,
-    });
+  const handleToggleTagPreference = async (tagId, field, nextVal) => {
+    if (!tagId) return;
+    const prevVehicles = Array.isArray(customer?.vehicles) ? customer.vehicles : [];
+    const targetTag = prevVehicles.find((v) => v.tag_id === tagId);
+    const nextFwd = field === 'call_forwarding_enabled' ? nextVal : targetTag?.call_forwarding_enabled !== false;
+    const nextTow = field === 'towing_alerts_enabled' ? nextVal : targetTag?.towing_alerts_enabled !== false;
+
+    // Optimistic update for this specific sticker only
+    const updatedVehicles = prevVehicles.map((v) =>
+      v.tag_id === tagId
+        ? { ...v, call_forwarding_enabled: nextFwd, towing_alerts_enabled: nextTow }
+        : v
+    );
+    updateCustomerProfile({ vehicles: updatedVehicles });
+
     if (!token) return;
-    setSavingPrefs(true);
+    const lockKey = `${tagId}:${field}`;
+    setSavingTagKey(lockKey);
     try {
-      const res = await fetch(CUSTOMER_API.preferences, {
+      const res = await fetch(CUSTOMER_API.tagPreferences(tagId), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -91,13 +92,30 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
           towing_alerts_enabled: nextTow,
         }),
       });
-      if (res.ok) {
-        showToast('Privacy setting updated & saved.', 'success');
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        updateCustomerProfile({
+          vehicles: prevVehicles.map((v) =>
+            v.tag_id === tagId
+              ? {
+                  ...v,
+                  call_forwarding_enabled: data.call_forwarding_enabled !== false,
+                  towing_alerts_enabled: data.towing_alerts_enabled !== false,
+                }
+              : v
+          ),
+        });
+        showToast(`Settings updated for ${tagId}.`, 'success');
+      } else {
+        updateCustomerProfile({ vehicles: prevVehicles });
+        showToast(data.error || 'Could not update sticker settings.', 'error');
       }
     } catch (err) {
-      console.warn('Could not persist preferences:', err);
+      console.warn('Could not persist sticker preferences:', err);
+      updateCustomerProfile({ vehicles: prevVehicles });
+      showToast('Network error while saving setting.', 'error');
     } finally {
-      setSavingPrefs(false);
+      setSavingTagKey('');
     }
   };
 
@@ -194,29 +212,81 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
 
               {hasLinkedTag ? (
                 <div className="vehicles-list-wrap">
-                  {linkedVehicles.map((v, i) => (
-                    <div key={i} className="vehicle-tag-card">
-                      <div className="v-card-top">
-                        <div className="v-plate-wrap">
-                          <Car size={16} color="#FF2B85" />
-                          <span className="v-number">{v.reg_number}</span>
+                  {linkedVehicles.map((v, i) => {
+                    const tagCallOn = v.call_forwarding_enabled !== false;
+                    const tagAlertOn = v.towing_alerts_enabled !== false;
+                    const tagId = v.tag_id || 'CF-TAG';
+                    return (
+                      <div key={tagId || i} className="vehicle-tag-card">
+                        <div className="v-card-top">
+                          <div className="v-plate-wrap">
+                            <Car size={16} color="#FF2B85" />
+                            <span className="v-number">{v.reg_number}</span>
+                          </div>
+                          <span className="v-status-pill">
+                            <span className="dot-green"></span> ACTIVE • LINKED
+                          </span>
                         </div>
-                        <span className="v-status-pill">
-                          <span className="dot-green"></span> ACTIVE • LINKED
-                        </span>
+
+                        <div className="v-details-grid">
+                          <div className="detail-item">
+                            <span className="detail-lbl">Tag ID</span>
+                            <span className="detail-val highlight">{tagId}</span>
+                          </div>
+                          <div className="detail-item">
+                            <span className="detail-lbl">Model</span>
+                            <span className="detail-val">{v.make_model || 'Vehicle'}</span>
+                          </div>
+                        </div>
+
+                        <div
+                          className="tag-controls-list"
+                          style={{
+                            borderTop: '1px solid #E2E8F0',
+                            paddingTop: 10,
+                            marginTop: 2,
+                            gap: 9,
+                          }}
+                        >
+                          <div className="control-row">
+                            <div className="control-meta">
+                              <PhoneCall size={14} color={tagCallOn ? '#059669' : '#94A3B8'} style={{ flexShrink: 0 }} />
+                              <span>Anonymous Masked Call Forwarding</span>
+                            </div>
+                            <label className="toggle-switch" title={`Toggle masked calling for ${tagId}`}>
+                              <input
+                                type="checkbox"
+                                disabled={savingTagKey === `${tagId}:call_forwarding_enabled`}
+                                checked={tagCallOn}
+                                onChange={(e) =>
+                                  handleToggleTagPreference(tagId, 'call_forwarding_enabled', e.target.checked)
+                                }
+                              />
+                              <span className="slider"></span>
+                            </label>
+                          </div>
+
+                          <div className="control-row">
+                            <div className="control-meta">
+                              <AlertTriangle size={14} color={tagAlertOn ? '#D97706' : '#94A3B8'} style={{ flexShrink: 0 }} />
+                              <span>Emergency Parking &amp; Towing Alerts</span>
+                            </div>
+                            <label className="toggle-switch" title={`Toggle alerts for ${tagId}`}>
+                              <input
+                                type="checkbox"
+                                disabled={savingTagKey === `${tagId}:towing_alerts_enabled`}
+                                checked={tagAlertOn}
+                                onChange={(e) =>
+                                  handleToggleTagPreference(tagId, 'towing_alerts_enabled', e.target.checked)
+                                }
+                              />
+                              <span className="slider"></span>
+                            </label>
+                          </div>
+                        </div>
                       </div>
-                      <div className="v-details-grid">
-                        <div className="detail-item">
-                          <span className="detail-lbl">Tag ID</span>
-                          <span className="detail-val highlight">{v.tag_id || 'CF-TAG'}</span>
-                        </div>
-                        <div className="detail-item">
-                          <span className="detail-lbl">Model</span>
-                          <span className="detail-val">{v.make_model || 'Vehicle'}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="vehicle-tag-card" style={{ borderStyle: 'dashed', borderColor: '#CBD5E1' }}>
@@ -244,66 +314,10 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                     </div>
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748B', lineHeight: 1.45 }}>
-                    Have a CarFrnd decal ready? Tap <strong>+ Activate Tag</strong> below to link it to your vehicle and unlock calling &amp; alert features.
+                    Have a CarFrnd decal ready? Tap <strong>+ Activate Tag</strong> below to link it to your vehicle and manage masked calling &amp; alert toggles for each tag individually.
                   </div>
                 </div>
               )}
-
-              {/* Persistent Privacy & Alert Controls — operational only after tag activation */}
-              <div className="vehicle-tag-card" style={{ marginTop: 10, opacity: hasLinkedTag ? 1 : 0.72 }}>
-                {!hasLinkedTag && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      padding: '7px 10px',
-                      borderRadius: 8,
-                      background: '#FFFBEB',
-                      border: '1px solid #FDE68A',
-                      color: '#92400E',
-                      fontSize: '0.73rem',
-                      fontWeight: 700,
-                    }}
-                  >
-                    <Lock size={13} color="#D97706" />
-                    <span>Activate &amp; link a CarFrnd Tag to enable Masked Calling &amp; Alerts.</span>
-                  </div>
-                )}
-                <div className="tag-controls-list" style={{ paddingTop: 0 }}>
-                  <div className="control-row" style={{ opacity: hasLinkedTag ? 1 : 0.65 }}>
-                    <div className="control-meta">
-                      <PhoneCall size={14} color={hasLinkedTag ? '#059669' : '#94A3B8'} />
-                      <span>Anonymous Masked Call Forwarding</span>
-                    </div>
-                    <label className="toggle-switch" title={hasLinkedTag ? 'Toggle call forwarding' : 'Activate a tag first to enable'}>
-                      <input
-                        type="checkbox"
-                        disabled={!hasLinkedTag || savingPrefs}
-                        checked={hasLinkedTag ? callForwarding : false}
-                        onChange={(e) => handleTogglePreference('call_forwarding_enabled', e.target.checked)}
-                      />
-                      <span className="slider" style={{ cursor: hasLinkedTag ? 'pointer' : 'not-allowed' }}></span>
-                    </label>
-                  </div>
-
-                  <div className="control-row" style={{ opacity: hasLinkedTag ? 1 : 0.65 }}>
-                    <div className="control-meta">
-                      <AlertTriangle size={14} color={hasLinkedTag ? '#D97706' : '#94A3B8'} />
-                      <span>Emergency Parking &amp; Towing Alerts</span>
-                    </div>
-                    <label className="toggle-switch" title={hasLinkedTag ? 'Toggle parking & towing alerts' : 'Activate a tag first to enable'}>
-                      <input
-                        type="checkbox"
-                        disabled={!hasLinkedTag || savingPrefs}
-                        checked={hasLinkedTag ? towingAlerts : false}
-                        onChange={(e) => handleTogglePreference('towing_alerts_enabled', e.target.checked)}
-                      />
-                      <span className="slider" style={{ cursor: hasLinkedTag ? 'pointer' : 'not-allowed' }}></span>
-                    </label>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Live Website Orders & Delivery Status Section */}
@@ -333,11 +347,6 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                           <div className="v-plate-wrap" style={{ fontSize: '0.92rem' }}>
                             <Package size={15} color="#FF2B85" />
                             <span>#{ord.orderId}</span>
-                            {ord.vehicleNo && (
-                              <span style={{ fontSize: '0.74rem', background: '#E2E8F0', padding: '1px 6px', borderRadius: 6, color: '#1E293B' }}>
-                                {ord.vehicleNo}
-                              </span>
-                            )}
                           </div>
                           <span
                             style={{

@@ -311,8 +311,6 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                   }}
                 >
                   <span>#{ord.orderId}</span>
-                  <span style={{ opacity: 0.7 }}>•</span>
-                  <span>{ord.vehicleNo}</span>
                   <span style={{ background: '#F1F5F9', padding: '2px 7px', borderRadius: 999, fontSize: '0.72rem', color: '#334155' }}>
                     {ord.status || 'Confirmed'}
                   </span>
@@ -350,7 +348,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                   : serialList.length === 1
                     ? `Tag Serial: ${serialList[0]} • `
                     : '';
-                return `${statusRank >= 3 && orderData.trackingNumber ? `Tracking ${orderData.trackingNumber} • ` : ''}${serialText}Vehicle: ${orderData.vehicleNo || 'N/A'} • Amount: ₹${orderData.totalPrice}`;
+                return `${statusRank >= 3 && orderData.trackingNumber ? `Tracking ${orderData.trackingNumber} • ` : ''}${serialText}Amount: ₹${orderData.totalPrice}`;
               })()}
             </p>
           </div>
@@ -417,7 +415,7 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
                 </div>
                 <div className="package-meta">
                   <h5>CarFrnd Smart Contact Tag</h5>
-                  <p>{orderData.vehicleNo ? `Vehicle: ${orderData.vehicleNo}` : 'CarFrnd Smart Vehicle Decal'}</p>
+                  <p>CarFrnd Smart Vehicle Decal</p>
                   <span className="vehicle-pill">{orderData.paymentStatus || 'PAID'}</span>
                 </div>
                 <span className="pkg-qty">Qty: {orderData.quantity || 1}</span>

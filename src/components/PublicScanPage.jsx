@@ -133,7 +133,7 @@ export default function PublicScanPage({ token, onNavigate }) {
           } else if (data.status === 'active' && data.accessible) {
             // Active tag from dashboard API (zero PII exposed) — supports Call + dynamic Dashboard SMS Alert reasons
             setIsVerified(true);
-            setActiveTab('call');
+            setActiveTab(data.call_forwarding_enabled === false && data.towing_alerts_enabled !== false ? 'message' : 'call');
             if (Array.isArray(data.reasons) && data.reasons.length > 0) {
               const activeReasons = data.reasons.filter((r) => r.is_active !== false);
               setDynamicReasons(activeReasons);
@@ -645,7 +645,7 @@ export default function PublicScanPage({ token, onNavigate }) {
             {/* TAB 1: Send SMS Alert Flow */}
             {activeTab === 'message' && (
               <div className={tagData.call_only ? 'simple-contact-card simple-sms-card' : 'bystander-action-card glass-card'}>
-                {tagData.call_only && (
+                {tagData.call_only && tagData.call_forwarding_enabled !== false && (
                   <div className="simple-sms-topbar">
                     <button
                       type="button"
@@ -665,7 +665,15 @@ export default function PublicScanPage({ token, onNavigate }) {
                   </div>
                 )}
 
-                {!alertSubmitted ? (
+                {tagData.towing_alerts_enabled === false ? (
+                  <div style={{ textAlign: 'center', padding: '18px 10px' }}>
+                    <AlertCircle size={28} color="#94A3B8" style={{ marginBottom: 8 }} />
+                    <h4 style={{ margin: '0 0 6px', fontSize: '1.02rem', color: '#0F172A' }}>SMS Alerts Disabled by Owner</h4>
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748B', lineHeight: 1.5 }}>
+                      The vehicle owner has turned off emergency parking &amp; towing alerts for this CarFrnd Tag.
+                    </p>
+                  </div>
+                ) : !alertSubmitted ? (
                   <form onSubmit={handleSendAlert} noValidate>
                     <div className="section-title-wrap" style={tagData.call_only ? { textAlign: 'center' } : undefined}>
                       <h4>Send Instant SMS Alert</h4>
@@ -850,6 +858,24 @@ export default function PublicScanPage({ token, onNavigate }) {
                     </div>
 
                     <h2 className="simple-contact-title">Contact the Vehicle Owner</h2>
+                    {tagData.call_forwarding_enabled === false ? (
+                      <div style={{ textAlign: 'center', padding: '14px 8px' }}>
+                        <div className="alert-error-banner" style={{ justifyContent: 'center', marginBottom: 14 }}>
+                          <AlertCircle size={16} />
+                          <span>Anonymous call forwarding is turned off for this tag by the vehicle owner.</span>
+                        </div>
+                        {tagData.towing_alerts_enabled !== false && (
+                          <button
+                            type="button"
+                            className="btn-primary full-w"
+                            onClick={openSmsAlertView}
+                          >
+                            <MessageSquare size={17} /> Send SMS Alert Instead
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                    <>
                     <p className="simple-contact-sub">
                       Connect privately in a few simple steps.
                     </p>
@@ -916,17 +942,19 @@ export default function PublicScanPage({ token, onNavigate }) {
                       </div>
 
                       {/* Compact Secondary SMS Alert Trigger */}
-                      <div className="simple-sms-pill-row">
-                        <button
-                          type="button"
-                          className="simple-sms-trigger-btn"
-                          onClick={openSmsAlertView}
-                        >
-                          <MessageSquare size={16} color="#0F172A" />
-                          <span>Send SMS Alert</span>
-                          <ChevronRight size={15} color="#475569" />
-                        </button>
-                      </div>
+                      {tagData.towing_alerts_enabled !== false && (
+                        <div className="simple-sms-pill-row">
+                          <button
+                            type="button"
+                            className="simple-sms-trigger-btn"
+                            onClick={openSmsAlertView}
+                          >
+                            <MessageSquare size={16} color="#0F172A" />
+                            <span>Send SMS Alert</span>
+                            <ChevronRight size={15} color="#475569" />
+                          </button>
+                        </div>
+                      )}
 
                       {/* 4-Step Visual Connection Row */}
                       <div className="simple-steps-4-row">
@@ -981,6 +1009,8 @@ export default function PublicScanPage({ token, onNavigate }) {
                         </div>
                       </div>
                     </form>
+                    </>
+                    )}
                   </div>
                 )}
 

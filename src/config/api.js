@@ -12,6 +12,7 @@ export const CUSTOMER_API = {
   resendOtp: `${API_BASE_URL}/api/customer/auth/resend-otp`,
   me: `${API_BASE_URL}/api/customer/auth/me`,
   preferences: `${API_BASE_URL}/api/customer/auth/preferences`,
+  tagPreferences: (tagId) => `${API_BASE_URL}/api/customer/tags/${encodeURIComponent(tagId)}/preferences`,
   deleteAccount: `${API_BASE_URL}/api/customer/auth/delete-account`,
   activateTag: `${API_BASE_URL}/api/customer/qr/activate`,
   myOrders: `${API_BASE_URL}/api/customer/orders/my`
