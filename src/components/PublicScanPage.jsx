@@ -783,11 +783,11 @@ export default function PublicScanPage({ token, onNavigate }) {
                   /* Success Confirmation Screen */
                   <div className="alert-success-view text-center">
                     <div className="success-icon-badge">
-                      <CheckCircle2 size={54} color="#10B981" />
+                      <CheckCircle2 size={44} color="#10B981" />
                     </div>
                     <h3>SMS Alert Sent!</h3>
                     <p className="success-sub">
-                      An instant notification has been dispatched via CarFrnd SMS to the vehicle owner
+                      An instant CarFrnd alert notification has been sent via SMS to the registered vehicle owner
                       {(verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber)
                         ? <> for <strong>{verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber}</strong></>
                         : null}
@@ -807,7 +807,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                       )}
                       <div className="summary-row">
                         <span className="s-label">Status:</span>
-                        <span className="s-val text-green">● Delivered via CarFrnd SMS</span>
+                        <span className="s-val text-green">● Sent to Registered Vehicle Owner</span>
                       </div>
                     </div>
 
@@ -815,16 +815,17 @@ export default function PublicScanPage({ token, onNavigate }) {
                       Thank you for helping keep parking smooth and courteous!
                     </p>
 
-                    <div className="btn-group-dual" style={{ marginTop: '20px' }}>
-                      <button type="button" className="btn-secondary" onClick={handleResetAlert}>
+                    <div className="alert-success-actions">
+                      <button type="button" className="btn-secondary" style={{ flex: 1, padding: '11px 14px', fontSize: '0.88rem' }} onClick={handleResetAlert}>
                         Send Another SMS
                       </button>
                       <button
                         type="button"
-                        className="btn-primary flex-1"
+                        className="btn-primary"
+                        style={{ flex: 1, padding: '11px 14px', fontSize: '0.88rem' }}
                         onClick={() => (tagData.call_only ? setActiveTab('call') : onNavigate('home'))}
                       >
-                        {tagData.call_only ? 'Call Owner Instead' : 'Back to Home'}
+                        {tagData.call_only ? 'Call Owner' : 'Back to Home'}
                       </button>
                     </div>
                   </div>
@@ -1687,42 +1688,44 @@ export default function PublicScanPage({ token, onNavigate }) {
 
         /* Success View */
         .alert-success-view {
-          padding: 20px 10px;
+          padding: 8px 4px 12px;
         }
 
         .success-icon-badge {
           display: flex;
           justify-content: center;
-          margin-bottom: 14px;
+          margin-bottom: 10px;
         }
 
         .alert-success-view h3 {
-          font-size: 1.35rem;
+          font-size: 1.3rem;
           font-weight: 800;
           color: #0F172A;
-          margin-bottom: 8px;
+          margin-bottom: 6px;
         }
 
         .success-sub {
-          font-size: 0.92rem;
+          font-size: 0.88rem;
           color: #475569;
-          margin-bottom: 20px;
+          margin-bottom: 14px;
+          line-height: 1.4;
         }
 
         .dispatched-summary-card {
           background: #F8FAFC;
           border: 1px solid #E2E8F0;
           border-radius: 14px;
-          padding: 16px;
+          padding: 12px 14px;
           text-align: left;
-          margin-bottom: 20px;
+          margin-bottom: 12px;
         }
 
         .summary-row {
           display: flex;
           justify-content: space-between;
-          padding: 6px 0;
-          font-size: 0.88rem;
+          gap: 10px;
+          padding: 5px 0;
+          font-size: 0.85rem;
           border-bottom: 1px dashed #E2E8F0;
         }
 
@@ -1733,11 +1736,13 @@ export default function PublicScanPage({ token, onNavigate }) {
         .s-label {
           color: #64748B;
           font-weight: 600;
+          flex-shrink: 0;
         }
 
         .s-val {
           color: #0F172A;
           font-weight: 700;
+          text-align: right;
         }
 
         .text-green {
@@ -1745,9 +1750,17 @@ export default function PublicScanPage({ token, onNavigate }) {
         }
 
         .thank-you-note {
-          font-size: 0.88rem;
+          font-size: 0.82rem;
           font-weight: 600;
           color: #64748B;
+          margin-bottom: 14px;
+        }
+
+        .alert-success-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
         }
 
         /* Call Tab Styles */
