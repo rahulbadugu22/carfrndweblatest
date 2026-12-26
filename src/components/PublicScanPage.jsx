@@ -18,7 +18,10 @@ import {
   ChevronRight,
   KeyRound,
   ShieldQuestion,
-  Clock
+  Clock,
+  Smartphone,
+  Hand,
+  Users
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PUBLIC_API } from '../config/api';
@@ -64,6 +67,8 @@ export default function PublicScanPage({ token, onNavigate }) {
   const [senderPhone, setSenderPhone] = useState('');
   const [submittingAlert, setSubmittingAlert] = useState(false);
   const [alertSubmitted, setAlertSubmitted] = useState(false);
+  const [alertError, setAlertError] = useState('');
+  const [loadingReasons, setLoadingReasons] = useState(false);
   const [lastDispatchedAlert, setLastDispatchedAlert] = useState(null);
 
   // Masked Voice Call Flow State (Exotel)
@@ -109,13 +114,30 @@ export default function PublicScanPage({ token, onNavigate }) {
 
           if (data.valid && data.status === 'ACTIVATED') {
             if (data.reasons && data.reasons.length > 0) {
-              setDynamicReasons(data.reasons);
-              setSelectedReason(data.reasons[0]);
+              const activeReasons = data.reasons.filter((r) => r.is_active !== false);
+              setDynamicReasons(activeReasons);
+              if (activeReasons.length > 0) setSelectedReason(activeReasons[0]);
             }
           } else if (data.status === 'active' && data.accessible) {
-            // Active call-only sticker from carfrndwebsite-dashboard API (zero PII exposed)
+            // Active tag from dashboard API (zero PII exposed) — supports Call + dynamic Dashboard SMS Alert reasons
             setIsVerified(true);
             setActiveTab('call');
+            if (Array.isArray(data.reasons) && data.reasons.length > 0) {
+              const activeReasons = data.reasons.filter((r) => r.is_active !== false);
+              setDynamicReasons(activeReasons);
+              if (activeReasons.length > 0) setSelectedReason(activeReasons[0]);
+            } else {
+              setLoadingReasons(true);
+              fetch(`${PUBLIC_API.parkingReasons}?active=true`)
+                .then((r) => r.json())
+                .then((json) => {
+                  const list = (json?.reasons || []).filter((r) => r.is_active !== false);
+                  setDynamicReasons(list);
+                  if (list.length > 0) setSelectedReason(list[0]);
+                })
+                .catch(() => {})
+                .finally(() => setLoadingReasons(false));
+            }
           } else {
             setErrorMsg(data.message || data.error || 'This CarFrnd Tag is not currently active.');
           }
@@ -191,25 +213,52 @@ export default function PublicScanPage({ token, onNavigate }) {
     }
   };
 
+  // Ensure latest dynamic reasons are loaded whenever user opens SMS Alert view
+  const openSmsAlertView = async () => {
+    setAlertError('');
+    setCallError('');
+    if (!senderPhone && callerPhone) {
+      setSenderPhone(callerPhone);
+    }
+    setActiveTab('message');
+    if (dynamicReasons.length === 0) {
+      setLoadingReasons(true);
+      try {
+        const res = await fetch(`${PUBLIC_API.parkingReasons}?active=true`);
+        const json = await res.json().catch(() => ({}));
+        const list = (json?.reasons || []).filter((r) => r.is_active !== false);
+        setDynamicReasons(list);
+        if (list.length > 0 && !selectedReason) setSelectedReason(list[0]);
+      } catch {
+        // handled silently with fallback
+      } finally {
+        setLoadingReasons(false);
+      }
+    }
+  };
+
   // Handle Alert Dispatch
   const handleSendAlert = async (e) => {
     e.preventDefault();
+    setAlertError('');
     if (!selectedReason && !customNote.trim()) {
-      alert('Please select a reason or enter a brief note.');
+      setAlertError('Please select a parking alert reason or add a brief note.');
       return;
     }
 
     setSubmittingAlert(true);
     try {
+      const cleanSenderDigits = senderPhone.trim().replace(/\D/g, '').slice(-10);
       const payload = {
         token: effectiveToken,
+        stickerId: tagData?.sticker_id || effectiveToken,
         secureToken: tagData?.secureToken || effectiveToken,
-        serialNumber: tagData?.serialNumber || effectiveToken,
-        vehicleNo: verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg,
+        serialNumber: tagData?.serialNumber || tagData?.sticker_id || effectiveToken,
+        vehicleNo: verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg || '',
         reasonCode: selectedReason?.code || 'CUSTOM_ALERT',
-        reasonTitle: selectedReason?.title || 'Bystander Parking Alert',
+        reasonTitle: selectedReason?.title || 'Parking Alert',
         customMessage: customNote.trim(),
-        senderPhone: senderPhone.trim()
+        senderPhone: cleanSenderDigits
       };
 
       const res = await fetch(PUBLIC_API.createAlert, {
@@ -218,7 +267,7 @@ export default function PublicScanPage({ token, onNavigate }) {
         body: JSON.stringify(payload)
       });
 
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
       if (res.ok && result.success) {
         setAlertSubmitted(true);
         setLastDispatchedAlert(result.alert);
@@ -228,11 +277,11 @@ export default function PublicScanPage({ token, onNavigate }) {
           origin: { y: 0.6 }
         });
       } else {
-        alert(result.error || 'Failed to dispatch alert. Please try again.');
+        setAlertError(result.error || 'Failed to dispatch SMS alert. Please try again.');
       }
     } catch (err) {
       console.error('Alert submit error:', err);
-      alert('Failed to dispatch alert to vehicle owner. Please try again.');
+      setAlertError('Network error sending SMS alert. Please check your connection and try again.');
     } finally {
       setSubmittingAlert(false);
     }
@@ -240,8 +289,8 @@ export default function PublicScanPage({ token, onNavigate }) {
 
   const handleResetAlert = () => {
     setAlertSubmitted(false);
+    setAlertError('');
     setCustomNote('');
-    setSenderPhone('');
   };
 
   // Initiate Private Masked Voice Call via Exotel
@@ -285,7 +334,7 @@ export default function PublicScanPage({ token, onNavigate }) {
             timeLimitSeconds: data.call.time_limit_seconds || data.timeLimitSeconds || 90,
             isSandbox: data.call.mode === 'sandbox'
           });
-          setCallState(data.call.mode === 'sandbox' ? 'connected' : 'ringing');
+          setCallState('ringing');
         } else {
           setCallData(data);
           setCallState('ringing');
@@ -581,51 +630,96 @@ export default function PublicScanPage({ token, onNavigate }) {
               </div>
             )}
 
-            {/* TAB 1: Send Alert Message Flow */}
+            {/* TAB 1: Send SMS Alert Flow */}
             {activeTab === 'message' && (
-              <div className="bystander-action-card glass-card">
+              <div className={`bystander-action-card glass-card ${tagData.call_only ? 'simple-contact-card simple-sms-card' : ''}`}>
+                {tagData.call_only && (
+                  <div className="simple-sms-topbar">
+                    <button
+                      type="button"
+                      className="simple-sms-back"
+                      onClick={() => {
+                        setAlertError('');
+                        setActiveTab('call');
+                      }}
+                    >
+                      <ArrowLeft size={15} />
+                      <span>Back to Call</span>
+                    </button>
+                    <div className="simple-brand-logo">
+                      <img src="/carfrndlogo.png" alt="CarFrnd Logo" className="simple-brand-logo-img" style={{ height: 24 }} />
+                      <span className="simple-brand-tm" aria-hidden="true">TM</span>
+                    </div>
+                  </div>
+                )}
+
                 {!alertSubmitted ? (
-                  <form onSubmit={handleSendAlert}>
-                    <div className="section-title-wrap">
-                      <h4>What's the issue with this vehicle?</h4>
-                      <p>Select a dynamic parking reason below to notify the owner immediately.</p>
+                  <form onSubmit={handleSendAlert} noValidate>
+                    <div className="section-title-wrap" style={tagData.call_only ? { textAlign: 'center' } : undefined}>
+                      <h4>Send Instant SMS Alert</h4>
+                      <p>Select a reason below to notify the vehicle owner via CarFrnd SMS.</p>
                     </div>
 
-                    {/* Dynamic Reasons Grid */}
-                    <div className="reasons-grid">
-                      {(dynamicReasons || []).map((reason) => {
-                        const IconComponent = ICON_MAP[reason.icon] || AlertTriangle;
-                        const isSelected = selectedReason?.code === reason.code;
-                        return (
-                          <div 
-                            key={reason.code} 
-                            className={`reason-chip-card ${isSelected ? 'selected' : ''}`}
-                            onClick={() => setSelectedReason(reason)}
-                          >
-                            <div className="reason-icon-wrap">
-                              <IconComponent size={20} color={isSelected ? '#FF2B85' : '#475569'} />
-                            </div>
-                            <div className="reason-content">
-                              <span className="reason-title">{reason.title}</span>
-                              <span className="reason-desc">{reason.description}</span>
-                            </div>
-                            {isSelected && (
-                              <div className="selected-check-indicator">
-                                <CheckCircle2 size={16} color="#FF2B85" />
+                    {alertError && (
+                      <div className="alert-error-banner" style={{ marginBottom: '14px' }}>
+                        <AlertCircle size={16} />
+                        <span>{alertError}</span>
+                      </div>
+                    )}
+
+                    {/* Dynamic Reasons Grid (synced from Dashboard Settings) */}
+                    {loadingReasons ? (
+                      <div style={{ textAlign: 'center', padding: '24px 0', color: '#64748B', fontSize: '0.88rem' }}>
+                        <RefreshCw size={20} className="spin-slow" color="#FF2B85" style={{ marginBottom: 6 }} />
+                        <div>Loading alert reasons...</div>
+                      </div>
+                    ) : (
+                      <div className="reasons-grid">
+                        {(dynamicReasons || []).map((reason) => {
+                          const IconComponent = ICON_MAP[reason.icon] || AlertTriangle;
+                          const isSelected = selectedReason?.code === reason.code;
+                          return (
+                            <div
+                              key={reason.code || reason.id}
+                              className={`reason-chip-card ${isSelected ? 'selected' : ''}`}
+                              onClick={() => {
+                                setSelectedReason(reason);
+                                if (alertError) setAlertError('');
+                              }}
+                            >
+                              <div className="reason-icon-wrap">
+                                <IconComponent size={19} color={isSelected ? '#FF2B85' : '#475569'} />
                               </div>
-                            )}
+                              <div className="reason-content">
+                                <span className="reason-title">{reason.title}</span>
+                                {reason.description && (
+                                  <span className="reason-desc">{reason.description}</span>
+                                )}
+                              </div>
+                              {isSelected && (
+                                <div className="selected-check-indicator">
+                                  <CheckCircle2 size={16} color="#FF2B85" />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                        {dynamicReasons.length === 0 && (
+                          <div style={{ fontSize: '0.84rem', color: '#64748B', textAlign: 'center', padding: '12px', background: '#F8FAFC', borderRadius: 12 }}>
+                            Type a custom alert note below to notify the owner.
                           </div>
-                        );
-                      })}
-                    </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Optional Custom Note */}
-                    <div className="form-group-field" style={{ marginTop: '20px' }}>
-                      <label className="field-label">Additional Note or Exact Location (Optional)</label>
+                    <div className="form-group-field" style={{ marginTop: '16px' }}>
+                      <label className="field-label">Additional Note / Location (Optional)</label>
                       <textarea
                         className="field-textarea"
-                        placeholder="e.g. Parked in slot #14, gate #2, hazard lights blinking, or minor bump on bumper"
+                        placeholder="e.g. Parked in slot #14, gate #2, lights left ON"
                         rows={2}
+                        maxLength={140}
                         value={customNote}
                         onChange={(e) => setCustomNote(e.target.value)}
                       />
@@ -634,31 +728,41 @@ export default function PublicScanPage({ token, onNavigate }) {
                     {/* Optional Sender Mobile */}
                     <div className="form-group-field">
                       <label className="field-label">Your Mobile Number (Optional)</label>
-                      <input 
-                        type="tel"
-                        className="field-input"
-                        placeholder="e.g. 9876543210 (if you want owner to acknowledge or reply)"
-                        value={senderPhone}
-                        onChange={(e) => setSenderPhone(e.target.value)}
-                      />
-                      <span className="field-hint">CarFrnd keeps this confidential and only uses it to connect you if needed.</span>
+                      <div className="simple-phone-input-wrap">
+                        <div className="simple-country-pill" style={{ padding: '10px 12px', fontSize: '0.9rem' }}>
+                          <span className="flag-icon">🇮🇳</span>
+                          <span className="code-text">+91</span>
+                        </div>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          className="text-input simple-phone-field"
+                          style={{ padding: '10px 12px', fontSize: '0.95rem' }}
+                          placeholder="Optional 10-digit mobile"
+                          maxLength={14}
+                          value={senderPhone}
+                          onChange={(e) => setSenderPhone(e.target.value.replace(/\D/g, '').slice(-10))}
+                        />
+                      </div>
+                      <span className="field-hint">Your phone number is never exposed to the vehicle owner.</span>
                     </div>
 
                     {/* Submit CTA */}
-                    <button 
-                      type="submit" 
-                      className="btn-primary full-w submit-alert-btn"
+                    <button
+                      type="submit"
+                      className="btn-primary full-w simple-connect-btn"
+                      style={{ marginTop: '18px' }}
                       disabled={submittingAlert}
                     >
                       {submittingAlert ? (
                         <>
                           <RefreshCw size={18} className="spin-slow" />
-                          <span>Dispatching Alert to Owner...</span>
+                          <span>Sending SMS Alert...</span>
                         </>
                       ) : (
                         <>
                           <Send size={18} />
-                          <span>🚨 Dispatch Instant Alert to Owner</span>
+                          <span>Send SMS Alert to Owner</span>
                         </>
                       )}
                     </button>
@@ -669,14 +773,18 @@ export default function PublicScanPage({ token, onNavigate }) {
                     <div className="success-icon-badge">
                       <CheckCircle2 size={54} color="#10B981" />
                     </div>
-                    <h3>Alert Successfully Sent! 🎉</h3>
+                    <h3>SMS Alert Sent!</h3>
                     <p className="success-sub">
-                      An instant high-priority notification has been dispatched to the vehicle owner for <strong>{verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber}</strong>.
+                      An instant notification has been dispatched via CarFrnd SMS to the vehicle owner
+                      {(verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber)
+                        ? <> for <strong>{verifiedVehicle?.maskedReg || verifiedVehicle?.regNumber}</strong></>
+                        : null}
+                      .
                     </p>
 
                     <div className="dispatched-summary-card">
                       <div className="summary-row">
-                        <span className="s-label">Reported Reason:</span>
+                        <span className="s-label">Selected Reason:</span>
                         <span className="s-val">{selectedReason?.title || 'Parking Assistance'}</span>
                       </div>
                       {customNote && (
@@ -687,20 +795,24 @@ export default function PublicScanPage({ token, onNavigate }) {
                       )}
                       <div className="summary-row">
                         <span className="s-label">Status:</span>
-                        <span className="s-val text-green">● Owner Alerted via SMS / Dashboard</span>
+                        <span className="s-val text-green">● Delivered via CarFrnd SMS</span>
                       </div>
                     </div>
 
                     <p className="thank-you-note">
-                      Thank you for being a responsible and considerate citizen!
+                      Thank you for helping keep parking smooth and courteous!
                     </p>
 
                     <div className="btn-group-dual" style={{ marginTop: '20px' }}>
-                      <button className="btn-secondary" onClick={handleResetAlert}>
-                        Report Another Issue
+                      <button type="button" className="btn-secondary" onClick={handleResetAlert}>
+                        Send Another SMS
                       </button>
-                      <button className="btn-primary flex-1" onClick={() => onNavigate('home')}>
-                        Back to Home
+                      <button
+                        type="button"
+                        className="btn-primary flex-1"
+                        onClick={() => (tagData.call_only ? setActiveTab('call') : onNavigate('home'))}
+                      >
+                        {tagData.call_only ? 'Call Owner Instead' : 'Back to Home'}
                       </button>
                     </div>
                   </div>
@@ -718,15 +830,15 @@ export default function PublicScanPage({ token, onNavigate }) {
                     <div className="simple-brand-row">
                       <span className="simple-brand-line" />
                       <div className="simple-brand-logo">
-                        <Car size={22} color="#FF2B85" strokeWidth={2.4} />
-                        <span className="simple-brand-word">CarFrnd<sup className="simple-tm">™</sup></span>
+                        <img src="/carfrndlogo.png" alt="CarFrnd Logo" className="simple-brand-logo-img" />
+                        <span className="simple-brand-tm" aria-hidden="true">TM</span>
                       </div>
                       <span className="simple-brand-line" />
                     </div>
 
                     <h2 className="simple-contact-title">Contact the Vehicle Owner</h2>
                     <p className="simple-contact-sub">
-                      Enter your mobile number to connect privately.
+                      Connect privately in a few simple steps.
                     </p>
 
                     {/* Caller Phone Input Form */}
@@ -740,7 +852,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                           type="tel"
                           inputMode="numeric"
                           className="text-input simple-phone-field"
-                          placeholder="98765 43210"
+                          placeholder="Enter your mobile number"
                           maxLength={14}
                           value={
                             callerPhone.length > 5
@@ -765,206 +877,160 @@ export default function PublicScanPage({ token, onNavigate }) {
                         </div>
                       )}
 
-                      {/* Soft Mint Privacy Shield Card */}
-                      <div className="simple-privacy-box">
-                        <div className="simple-privacy-icon">
-                          <ShieldCheck size={24} color="#15803D" />
+                      <div className="simple-call-btn-wrap">
+                        <div className="simple-call-rays" aria-hidden="true">
+                          <span className="ray r1" />
+                          <span className="ray r2" />
+                          <span className="ray r3" />
                         </div>
-                        <div className="simple-privacy-copy">
-                          <strong>Your number stays private</strong>
-                          <span>Neither you nor the vehicle owner will see each other's personal phone number.</span>
-                        </div>
+                        <button
+                          type="submit"
+                          className="btn-primary full-w simple-connect-btn simple-call-main-btn"
+                          disabled={callState === 'initiating'}
+                        >
+                          {callState === 'initiating' ? (
+                            <>
+                              <RefreshCw size={20} className="spin-slow" />
+                              <span>Connecting...</span>
+                            </>
+                          ) : (
+                            <>
+                              <PhoneCall size={21} />
+                              <span>Call</span>
+                            </>
+                          )}
+                        </button>
                       </div>
 
-                      <button
-                        type="submit"
-                        className="btn-primary full-w simple-connect-btn"
-                        disabled={callState === 'initiating'}
-                      >
-                        {callState === 'initiating' ? (
-                          <>
-                            <RefreshCw size={18} className="spin-slow" />
-                            <span>Connecting Securely...</span>
-                          </>
-                        ) : (
-                          <>
-                            <PhoneCall size={19} />
-                            <span>Connect Securely</span>
-                          </>
-                        )}
-                      </button>
+                      {/* Compact Secondary SMS Alert Trigger */}
+                      <div className="simple-sms-pill-row">
+                        <button
+                          type="button"
+                          className="simple-sms-trigger-btn"
+                          onClick={openSmsAlertView}
+                        >
+                          <MessageSquare size={16} color="#0F172A" />
+                          <span>Send SMS Alert</span>
+                          <ChevronRight size={15} color="#475569" />
+                        </button>
+                      </div>
 
-                      {/* How the connection works guide */}
-                      <div className="simple-how-box">
-                        <div className="simple-how-left">
-                          <h4 className="simple-how-heading">How the connection works</h4>
-                          <div className="simple-how-steps">
-                            <div className="simple-how-step">
-                              <div className="simple-how-marker">
-                                <span className="simple-how-num">1</span>
-                                <span className="simple-how-dash" />
-                              </div>
-                              <div className="simple-how-text">
-                                Tap <strong>Connect Securely.</strong>
-                              </div>
-                            </div>
-                            <div className="simple-how-step">
-                              <div className="simple-how-marker">
-                                <span className="simple-how-num">2</span>
-                                <span className="simple-how-dash" />
-                              </div>
-                              <div className="simple-how-text">
-                                Answer the incoming call from <strong>CarFrnd.</strong>
-                              </div>
-                            </div>
-                            <div className="simple-how-step">
-                              <div className="simple-how-marker">
-                                <span className="simple-how-num">3</span>
-                              </div>
-                              <div className="simple-how-text">
-                                Stay on the line while <strong>CarFrnd</strong> connects you to the vehicle owner.
-                              </div>
-                            </div>
+                      {/* 4-Step Visual Connection Row */}
+                      <div className="simple-steps-4-row">
+                        <div className="simple-step4-item">
+                          <div className="simple-step4-circle">
+                            <span className="simple-step4-num">1</span>
+                            <Smartphone size={18} color="#FF2B85" strokeWidth={2.1} />
                           </div>
+                          <span className="simple-step4-label">Enter<br />Number</span>
                         </div>
 
-                        <div className="simple-how-phone-wrap" aria-hidden="true">
-                          <svg width="78" height="114" viewBox="0 0 88 124" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M62 12L66 4M72 16L79 11M75 24L83 23" stroke="#1E1B4B" strokeWidth="2.2" strokeLinecap="round" />
-                            <g transform="rotate(6 44 68)">
-                              <rect x="12" y="16" width="60" height="98" rx="13" fill="#4C1D95" />
-                              <rect x="16" y="21" width="52" height="88" rx="9.5" fill="#FFFFFF" />
-                              <rect x="33" y="24" width="18" height="3" rx="1.5" fill="#E2E8F0" />
-                              <circle cx="42" cy="43" r="11.5" fill="#22C55E" />
-                              <path
-                                d="M38.2 38.6C37.9 38.9 37.5 39.6 37.6 40.3C37.9 42.3 39.4 44.3 41.2 45.6C42.3 46.4 43.4 46.8 44.2 46.9C44.9 47 45.6 46.6 45.9 46.3L46.7 45.5C47 45.2 47 44.7 46.6 44.4L45.1 43.3C44.8 43.1 44.4 43.1 44.1 43.4L43.5 44C42.3 43.4 41.3 42.4 40.7 41.2L41.3 40.6C41.6 40.3 41.6 39.9 41.4 39.6L40.3 38.1C40 37.7 39.5 37.7 39.2 38L38.2 38.6Z"
-                                fill="#FFFFFF"
-                              />
-                              <text x="42" y="68" textAnchor="middle" fill="#0F172A" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
-                                Incoming call
-                              </text>
-                              <text x="42" y="79" textAnchor="middle" fill="#0F172A" fontSize="8" fontWeight="700" fontFamily="system-ui, sans-serif">
-                                from
-                              </text>
-                              <text x="42" y="92" textAnchor="middle" fill="#FF2B85" fontSize="9.5" fontWeight="900" fontFamily="system-ui, sans-serif">
-                                CarFrnd
-                              </text>
-                            </g>
-                          </svg>
+                        <ChevronRight size={14} className="simple-step4-arrow" />
+
+                        <div className="simple-step4-item">
+                          <div className="simple-step4-circle">
+                            <span className="simple-step4-num">2</span>
+                            <Hand size={18} color="#FF2B85" strokeWidth={2.1} />
+                          </div>
+                          <span className="simple-step4-label">Tap<br />Call</span>
+                        </div>
+
+                        <ChevronRight size={14} className="simple-step4-arrow" />
+
+                        <div className="simple-step4-item">
+                          <div className="simple-step4-circle">
+                            <span className="simple-step4-num">3</span>
+                            <PhoneCall size={18} color="#FF2B85" strokeWidth={2.1} />
+                          </div>
+                          <span className="simple-step4-label">Answer the<br /><strong>CarFrnd</strong> Call</span>
+                        </div>
+
+                        <ChevronRight size={14} className="simple-step4-arrow" />
+
+                        <div className="simple-step4-item">
+                          <div className="simple-step4-circle">
+                            <span className="simple-step4-num">4</span>
+                            <Users size={18} color="#FF2B85" strokeWidth={2.1} />
+                          </div>
+                          <span className="simple-step4-label">Get Connected<br />to the Owner</span>
                         </div>
                       </div>
 
-                      <div className="simple-duration-footer">
-                        <div className="simple-duration-head">
-                          <Clock size={16} color="#475569" />
-                          <span className="simple-duration-sep">|</span>
-                          <strong>Call duration: Up to 90 seconds</strong>
+                      {/* Green Call Duration Limit Banner */}
+                      <div className="simple-limit-box simple-limit-box-compact">
+                        <div className="simple-limit-clock">
+                          <Clock size={22} color="#16A34A" strokeWidth={2.2} />
                         </div>
-                        <p className="simple-duration-note">
-                          The call automatically disconnects after 90 seconds.
-                        </p>
+                        <span className="simple-limit-sep" />
+                        <div className="simple-limit-copy">
+                          <strong>Call duration limited to 90 seconds</strong>
+                          <span>The call will automatically disconnect after 90 seconds.</span>
+                        </div>
                       </div>
                     </form>
                   </div>
                 )}
 
-                {/* 2. RINGING STATE: Exotel is dialing bystander */}
-                {callState === 'ringing' && (
-                  <div className="text-center call-ringing-view">
-                    <div className="call-pulse-ring-wrap">
-                      <div className="pulse-ring-anim"></div>
-                      <div className="pulse-ring-anim delay-1"></div>
-                      <div className="call-ringing-circle">
-                        <PhoneCall size={42} color="#FFFFFF" className="shake-anim" />
+                {/* 2. ANSWER INCOMING CALL STATE (clean single card matching Image 1; no technical Voice Bridge view) */}
+                {(callState === 'ringing' || callState === 'connected') && (
+                  <div className="simple-answer-view">
+                    <div className="simple-brand-row">
+                      <span className="simple-brand-line" />
+                      <div className="simple-brand-logo">
+                        <img src="/carfrndlogo.png" alt="CarFrnd Logo" className="simple-brand-logo-img" />
+                        <span className="simple-brand-tm" aria-hidden="true">TM</span>
+                      </div>
+                      <span className="simple-brand-line" />
+                    </div>
+
+                    <div className="simple-ring-hero">
+                      <div className="simple-ring-rays" aria-hidden="true">
+                        <span className="ray ray-1" />
+                        <span className="ray ray-2" />
+                        <span className="ray ray-3" />
+                      </div>
+                      <div className="simple-ring-outer">
+                        <div className="simple-ring-mid">
+                          <div className="simple-ring-core">
+                            <PhoneCall size={36} color="#FFFFFF" className="shake-anim" />
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    <h3 className="ringing-title">Incoming Call on Your Phone!</h3>
-                    <p className="ringing-sub">
-                      Our Exotel telecom bridge is dialing your mobile now.
+                    <h2 className="simple-answer-title">Answer Your Incoming Call</h2>
+                    <p className="simple-answer-sub">
+                      Answer the call from <strong>CarFrnd</strong> to connect with the vehicle owner.
                     </p>
 
-                    <div className="virtual-caller-id-card">
-                      <span className="vc-label">Incoming Call From</span>
-                      <div className="vc-number-row">
-                        <span className="vc-badge">CarFrnd Line</span>
-                        <strong className="vc-number">09513886363</strong>
+                    <div className="simple-limit-box">
+                      <div className="simple-limit-clock">
+                        <Clock size={24} color="#16A34A" strokeWidth={2.2} />
                       </div>
-                      <p className="vc-hint">
-                        Pick up your phone when it rings to be connected to the owner of <strong>{verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg}</strong>. Max call duration: <strong>{callData?.timeLimitSeconds || 90}s</strong> (auto-disconnects).
-                      </p>
-                    </div>
-
-                    <div className="call-timeline-steps">
-                      <div className="t-step active">
-                        <CheckCircle2 size={16} color="#10B981" />
-                        <span>Dialing your mobile (+91 {callerPhone.slice(0, 2)}*** ***{callerPhone.slice(-2)})</span>
-                      </div>
-                      <div className="t-step active pulse-step">
-                        <RefreshCw size={14} className="spin-slow" color="#FF2B85" />
-                        <span>Waiting for you to answer...</span>
-                      </div>
-                      <div className="t-step pending">
-                        <div className="t-dot"></div>
-                        <span>Bridging with vehicle owner</span>
+                      <span className="simple-limit-sep" />
+                      <div className="simple-limit-copy">
+                        <strong>Call duration limited to {callData?.timeLimitSeconds || 90} seconds</strong>
+                        <span>The call will automatically disconnect after {callData?.timeLimitSeconds || 90} seconds.</span>
                       </div>
                     </div>
 
-                    <div className="btn-group-dual" style={{ marginTop: '24px' }}>
-                      <button 
-                        className="btn-secondary"
-                        onClick={() => {
-                          handleResetCall();
-                          setActiveTab('message');
-                        }}
-                      >
-                        <Send size={16} /> Send SMS Alert Instead
-                      </button>
-                      <button 
-                        className="btn-outline-cancel"
-                        onClick={handleResetCall}
-                      >
-                        Cancel Call
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="simple-answer-back-link"
+                      onClick={handleResetCall}
+                    >
+                      Done / Try another number
+                    </button>
                   </div>
                 )}
 
-                {/* 3. CONNECTED STATE */}
-                {callState === 'connected' && (
-                  <div className="text-center call-connected-view">
-                    <div className="connected-icon-circle">
-                      <PhoneCall size={44} color="#10B981" />
-                    </div>
-                    <h3 className="connected-title">Voice Bridge Connected</h3>
-                    <p className="connected-sub">
-                      You are now connected privately with the driver of <strong>{verifiedVehicle?.regNumber || tagData?.vehicle?.maskedReg || `Sticker #${tagData?.sticker_id || effectiveToken}`}</strong>.
-                    </p>
-                    {callData?.message && (
-                      <p className="call-explain-text" style={{ marginBottom: '12px' }}>
-                        {callData.message} {callData.callSid ? `(Call ID: ${callData.callSid})` : ''}
-                      </p>
-                    )}
-                    <div className="call-in-progress-badge">
-                      <span className="live-dot"></span>
-                      <span>Call in Progress • 100% Masked</span>
-                    </div>
-
-                    <div style={{ marginTop: '24px' }}>
-                      <button className="btn-primary full-w" onClick={handleResetCall}>
-                        End / Finished
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* 4. ENDED STATE */}
+                {/* 3. ENDED STATE */}
                 {callState === 'ended' && (
                   <div className="text-center call-ended-view">
                     <div className="ended-icon-circle">
                       <CheckCircle2 size={46} color="#10B981" />
                     </div>
-                    <h3>Masked Call Completed</h3>
+                    <h3>Call Completed</h3>
                     <p className="call-explain-text">
                       Thank you for using CarFrnd privacy calling to communicate with the vehicle owner!
                     </p>
@@ -979,7 +1045,7 @@ export default function PublicScanPage({ token, onNavigate }) {
                   </div>
                 )}
 
-                {/* 5. FAILED / UNANSWERED STATE */}
+                {/* 4. FAILED / UNANSWERED STATE */}
                 {callState === 'failed' && (
                   <div className="text-center call-failed-view">
                     <div className="failed-icon-circle">
@@ -987,21 +1053,32 @@ export default function PublicScanPage({ token, onNavigate }) {
                     </div>
                     <h3>Call Unanswered or Busy</h3>
                     <p className="call-explain-text">
-                      The phone call could not be completed. You can send an instant high-priority SMS alert so the driver gets notified immediately!
+                      {tagData?.call_only
+                        ? 'The incoming call was not answered or could not be connected. Please tap Retry Call and answer the CarFrnd call first.'
+                        : 'The phone call could not be completed. You can send an instant high-priority SMS alert so the driver gets notified immediately!'}
                     </p>
 
                     <div className="btn-group-dual" style={{ marginTop: '20px' }}>
-                      <button 
-                        className="btn-primary flex-1"
-                        onClick={() => {
-                          handleResetCall();
-                          setActiveTab('message');
-                        }}
+                      {!tagData?.call_only ? (
+                        <button
+                          className="btn-primary flex-1"
+                          onClick={() => {
+                            handleResetCall();
+                            setActiveTab('message');
+                          }}
+                        >
+                          <Send size={16} /> Send SMS Alert Now
+                        </button>
+                      ) : (
+                        <button className="btn-primary flex-1" onClick={handleResetCall}>
+                          Retry Call
+                        </button>
+                      )}
+                      <button
+                        className="btn-secondary"
+                        onClick={tagData?.call_only ? () => onNavigate('home') : handleResetCall}
                       >
-                        <Send size={16} /> Send SMS Alert Now
-                      </button>
-                      <button className="btn-secondary" onClick={handleResetCall}>
-                        Retry Call
+                        {tagData?.call_only ? 'Back to Home' : 'Retry Call'}
                       </button>
                     </div>
                   </div>
@@ -1840,23 +1917,27 @@ export default function PublicScanPage({ token, onNavigate }) {
         .simple-brand-logo {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
+          position: relative;
         }
 
-        .simple-brand-word {
-          font-size: 1.35rem;
-          font-weight: 900;
-          font-style: italic;
-          color: #0F172A;
-          letter-spacing: -0.02em;
+        .simple-brand-logo-img {
+          height: 30px;
+          width: auto;
+          max-width: 170px;
+          object-fit: contain;
+          display: block;
         }
 
-        .simple-tm {
-          font-size: 0.56rem;
-          font-style: normal;
+        .simple-brand-tm {
+          font-size: 0.52rem;
           font-weight: 800;
-          color: #64748B;
-          margin-left: 1px;
+          color: #FF2B85;
+          letter-spacing: 0.02em;
+          align-self: flex-start;
+          margin-top: 4px;
+          margin-left: 2px;
+          line-height: 1;
+          user-select: none;
         }
 
         .simple-contact-title {
@@ -1969,16 +2050,200 @@ export default function PublicScanPage({ token, onNavigate }) {
         }
 
         .simple-connect-btn {
-          margin-top: 18px;
+          margin-top: 14px;
           padding: 15px 20px;
-          border-radius: 14px;
-          font-size: 1.06rem;
+          border-radius: 999px;
+          font-size: 1.08rem;
           font-weight: 800;
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 10px;
           box-shadow: 0 10px 24px rgba(255, 43, 133, 0.28);
+        }
+
+        .simple-call-btn-wrap {
+          position: relative;
+        }
+
+        .simple-call-main-btn {
+          font-size: 1.25rem;
+          padding: 14px 20px;
+        }
+
+        .simple-call-rays {
+          position: absolute;
+          top: -2px;
+          right: -4px;
+          width: 24px;
+          height: 24px;
+          pointer-events: none;
+        }
+
+        .simple-call-rays .ray {
+          position: absolute;
+          background: #FF2B85;
+          border-radius: 99px;
+        }
+
+        .simple-call-rays .ray.r1 {
+          width: 3px;
+          height: 10px;
+          left: 2px;
+          top: 0;
+          transform: rotate(20deg);
+        }
+
+        .simple-call-rays .ray.r2 {
+          width: 3px;
+          height: 11px;
+          left: 10px;
+          top: 4px;
+          transform: rotate(48deg);
+        }
+
+        .simple-call-rays .ray.r3 {
+          width: 3px;
+          height: 10px;
+          left: 14px;
+          top: 13px;
+          transform: rotate(74deg);
+        }
+
+        .simple-sms-pill-row {
+          display: flex;
+          justify-content: center;
+          margin-top: 12px;
+        }
+
+        .simple-sms-trigger-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          background: #FFFFFF;
+          border: 1.5px solid #E2E8F0;
+          border-radius: 14px;
+          padding: 9px 18px;
+          font-size: 0.9rem;
+          font-weight: 800;
+          color: #0F172A;
+          cursor: pointer;
+          box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+          transition: all 0.18s ease;
+        }
+
+        .simple-sms-trigger-btn:hover {
+          border-color: #FF2B85;
+          background: #FFF7FB;
+          transform: translateY(-1px);
+        }
+
+        .simple-steps-4-row {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 4px;
+          margin-top: 18px;
+          padding: 4px 0 2px;
+        }
+
+        .simple-step4-item {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          gap: 7px;
+        }
+
+        .simple-step4-circle {
+          position: relative;
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          background: #FFF1F7;
+          border: 1.5px solid #FBCFE8;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .simple-step4-num {
+          position: absolute;
+          top: -6px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: #FF2B85;
+          color: #FFFFFF;
+          font-size: 0.68rem;
+          font-weight: 900;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 1.5px solid #FFFFFF;
+          box-shadow: 0 2px 6px rgba(255, 43, 133, 0.25);
+        }
+
+        .simple-step4-label {
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #1E293B;
+          line-height: 1.25;
+        }
+
+        .simple-step4-label strong {
+          color: #E11D74;
+          font-weight: 800;
+        }
+
+        .simple-step4-arrow {
+          color: #94A3B8;
+          flex-shrink: 0;
+          margin-top: 14px;
+        }
+
+        .simple-limit-box-compact {
+          margin-top: 16px;
+        }
+
+        .simple-sms-card {
+          text-align: left;
+        }
+
+        .simple-sms-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding-bottom: 14px;
+          margin-bottom: 14px;
+          border-bottom: 1px solid #F1F5F9;
+        }
+
+        .simple-sms-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          background: #F8FAFC;
+          border: 1px solid #E2E8F0;
+          border-radius: 10px;
+          padding: 6px 12px;
+          font-size: 0.82rem;
+          font-weight: 700;
+          color: #0F172A;
+          cursor: pointer;
+          transition: all 0.15s ease;
+        }
+
+        .simple-sms-back:hover {
+          background: #FFF1F7;
+          border-color: #FBCFE8;
+          color: #BE185D;
         }
 
         .simple-duration-footer {
@@ -2095,6 +2360,181 @@ export default function PublicScanPage({ token, onNavigate }) {
           display: flex;
           align-items: center;
           justify-content: center;
+        }
+
+        /* Clean Answer Your Incoming Call View (Image 1 layout) */
+        .simple-answer-view {
+          text-align: center;
+          padding: 4px 0 2px;
+        }
+
+        .simple-ring-hero {
+          position: relative;
+          width: 132px;
+          height: 132px;
+          margin: 10px auto 18px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .simple-ring-rays {
+          position: absolute;
+          top: 4px;
+          right: 2px;
+          width: 30px;
+          height: 30px;
+          pointer-events: none;
+        }
+
+        .simple-ring-rays .ray {
+          position: absolute;
+          background: #FF2B85;
+          border-radius: 99px;
+        }
+
+        .simple-ring-rays .ray-1 {
+          width: 3.5px;
+          height: 14px;
+          left: 6px;
+          top: 0;
+          transform: rotate(22deg);
+        }
+
+        .simple-ring-rays .ray-2 {
+          width: 3.5px;
+          height: 15px;
+          left: 16px;
+          top: 8px;
+          transform: rotate(50deg);
+        }
+
+        .simple-ring-rays .ray-3 {
+          width: 3.5px;
+          height: 13px;
+          left: 19px;
+          top: 20px;
+          transform: rotate(78deg);
+        }
+
+        .simple-ring-outer {
+          width: 120px;
+          height: 120px;
+          border-radius: 50%;
+          background: #FCE7F3;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          animation: simplePulseOuter 2.2s ease-in-out infinite;
+        }
+
+        .simple-ring-mid {
+          width: 96px;
+          height: 96px;
+          border-radius: 50%;
+          background: #FBCFE8;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .simple-ring-core {
+          width: 74px;
+          height: 74px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #FF2B85 0%, #E11D74 100%);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 10px 26px rgba(255, 43, 133, 0.35);
+        }
+
+        @keyframes simplePulseOuter {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.06); }
+        }
+
+        .simple-answer-title {
+          font-size: 1.48rem;
+          font-weight: 900;
+          color: #0F172A;
+          margin: 0 0 8px 0;
+          letter-spacing: -0.02em;
+        }
+
+        .simple-answer-sub {
+          font-size: 0.96rem;
+          color: #334155;
+          margin: 0 auto 22px;
+          max-width: 310px;
+          line-height: 1.42;
+        }
+
+        .simple-answer-sub strong {
+          color: #E11D74;
+          font-weight: 800;
+        }
+
+        .simple-limit-box {
+          background: #ECFDF5;
+          border: 1px solid #C6EDD5;
+          border-radius: 14px;
+          padding: 14px 16px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          text-align: left;
+        }
+
+        .simple-limit-clock {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #DCFCE7;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .simple-limit-sep {
+          width: 1px;
+          height: 36px;
+          background: #CBE9D5;
+          flex-shrink: 0;
+        }
+
+        .simple-limit-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+
+        .simple-limit-copy strong {
+          font-size: 0.95rem;
+          font-weight: 800;
+          color: #0F172A;
+        }
+
+        .simple-limit-copy span {
+          font-size: 0.81rem;
+          color: #334155;
+          line-height: 1.35;
+        }
+
+        .simple-answer-back-link {
+          margin-top: 16px;
+          background: none;
+          border: none;
+          font-size: 0.84rem;
+          font-weight: 700;
+          color: #64748B;
+          cursor: pointer;
+          text-decoration: underline;
+        }
+
+        .simple-answer-back-link:hover {
+          color: #0F172A;
         }
 
         /* Ringing View */
@@ -2399,19 +2839,25 @@ export default function PublicScanPage({ token, onNavigate }) {
             padding: 12px 12px;
             font-size: 1.02rem;
           }
-          .simple-how-box {
-            padding: 14px 10px 12px 12px;
-            gap: 6px;
+          .simple-step4-circle {
+            width: 38px;
+            height: 38px;
           }
-          .simple-how-heading {
-            font-size: 0.92rem;
+          .simple-step4-label {
+            font-size: 0.65rem;
           }
-          .simple-how-text {
-            font-size: 0.77rem;
+          .simple-step4-arrow {
+            margin-top: 12px;
           }
-          .simple-how-phone-wrap svg {
-            width: 68px;
-            height: 100px;
+          .simple-limit-box {
+            padding: 11px 12px;
+            gap: 10px;
+          }
+          .simple-limit-copy strong {
+            font-size: 0.86rem;
+          }
+          .simple-limit-copy span {
+            font-size: 0.76rem;
           }
         }
       `}</style>

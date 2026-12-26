@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { ArrowLeft, Search, Truck, CheckCircle2, Package, MapPin, ShieldCheck, Sparkles, HelpCircle, Lock, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Search, Truck, CheckCircle2, Package, MapPin, ShieldCheck, Sparkles, HelpCircle, Lock, RefreshCw, FileDown } from 'lucide-react';
 import { PAYMENT_API, CUSTOMER_API } from '../config/api';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { downloadCarFrndInvoice } from '../utils/invoicePdf';
 
 export default function TrackOrderPage({ initialOrderId, onNavigate }) {
   const { isLoggedIn, token, customer, openSignInModal } = useCustomerAuth();
@@ -11,6 +12,17 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
   const [orderData, setOrderData] = useState(null);
   const [lookupError, setLookupError] = useState('');
   const [searching, setSearching] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+
+  const handleDownloadInvoice = async () => {
+    if (!orderData || downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    try {
+      await downloadCarFrndInvoice(orderData);
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  };
 
   const loadMyOrders = useCallback(async (preferredOrderId = '') => {
     if (!isLoggedIn || !token) return;
@@ -433,6 +445,16 @@ export default function TrackOrderPage({ initialOrderId, onNavigate }) {
 
             {/* Quick Actions */}
             <div className="sidebar-actions-card glass-card">
+              <button
+                type="button"
+                className="btn-secondary full-w action-btn"
+                onClick={handleDownloadInvoice}
+                disabled={downloadingInvoice}
+                style={{ borderColor: '#CBD5E1', color: '#0F172A' }}
+              >
+                <FileDown size={16} color="#FF2B85" />
+                <span>{downloadingInvoice ? 'Preparing Invoice PDF...' : 'Download Invoice (PDF)'}</span>
+              </button>
               <button className="btn-primary full-w action-btn" onClick={() => onNavigate('activate-tag')}>
                 <Sparkles size={16} />
                 <span>Activate Tag Once Delivered</span>

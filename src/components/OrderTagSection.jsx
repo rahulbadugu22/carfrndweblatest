@@ -1,9 +1,10 @@
 import { API_BASE_URL, PAYMENT_API, RAZORPAY_KEY_ID } from '../config/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Sparkles, ShieldCheck, Truck, Lock, Receipt, CreditCard, CheckCircle2, AlertCircle, Loader2, FileDown } from 'lucide-react';
 import { usePricing } from '../context/PricingContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { isValidEmail, getEmailValidationError } from '../utils/validation';
+import { downloadCarFrndInvoice } from '../utils/invoicePdf';
 import confetti from 'canvas-confetti';
 
 const isValidIndianPlate = (raw) => {
@@ -356,6 +357,17 @@ export default function OrderTagSection({ onOpenBill, onOpenTrackOrder }) {
                   >
                     <Truck size={15} /> Track Order Status
                   </button>
+
+                  {latestOrder && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ width: '100%', marginTop: '6px', padding: '9px', fontSize: '0.84rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      onClick={() => downloadCarFrndInvoice(latestOrder)}
+                    >
+                      <FileDown size={15} color="#FF2B85" /> Download Invoice (PDF)
+                    </button>
+                  )}
 
                   <button className="btn-secondary" style={{ width: '100%', marginTop: '4px', fontSize: '0.82rem' }} onClick={() => setOrderConfirmed(false)}>
                     Place Another Order

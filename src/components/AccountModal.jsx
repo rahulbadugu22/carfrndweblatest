@@ -1,8 +1,9 @@
 import { usePricing } from '../context/PricingContext';
 import React, { useState, useEffect } from 'react';
-import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2, Package, RefreshCw, Lock } from 'lucide-react';
+import { User, ShieldCheck, PhoneCall, CheckCircle2, LogOut, Car, AlertTriangle, Sparkles, MapPin, Mail, Phone, Truck, Trash2, Package, RefreshCw, Lock, FileDown } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { CUSTOMER_API } from '../config/api';
+import { downloadCarFrndInvoice } from '../utils/invoicePdf';
 
 export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNavigate }) {
   const { customerPrice = 490 } = usePricing();
@@ -406,32 +407,53 @@ export default function AccountModal({ isOpen, onClose, onOpenOrderTag, onNaviga
                           )}
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: '0.7rem', color: '#64748B' }}>
                             Ordered {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString('en-IN') : ''}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              if (onNavigate) onNavigate('track-order', ord.orderId);
-                            }}
-                            style={{
-                              background: '#0F172A',
-                              color: '#FFFFFF',
-                              border: 'none',
-                              borderRadius: 8,
-                              padding: '5px 10px',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 5,
-                            }}
-                          >
-                            <Truck size={12} /> Full Tracking Timeline
-                          </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <button
+                              type="button"
+                              onClick={() => downloadCarFrndInvoice(ord)}
+                              style={{
+                                background: '#FFFFFF',
+                                color: '#0F172A',
+                                border: '1px solid #CBD5E1',
+                                borderRadius: 8,
+                                padding: '5px 10px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                              }}
+                            >
+                              <FileDown size={12} color="#FF2B85" /> Invoice
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                if (onNavigate) onNavigate('track-order', ord.orderId);
+                              }}
+                              style={{
+                                background: '#0F172A',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                borderRadius: 8,
+                                padding: '5px 10px',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                              }}
+                            >
+                              <Truck size={12} /> Full Tracking Timeline
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
